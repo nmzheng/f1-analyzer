@@ -67,6 +67,8 @@ Time-box shared infrastructure work equally and redistribute tasks if actual wor
 
 FastF1 is the primary data source.
 
+> **Data access (found during setup, Dec 2026):** FastF1 3.10 loads timing and telemetry from F1's live-timing server, which requires an F1 account with an active F1 TV subscription (`F1_USERNAME` / `F1_PASSWORD`). Without credentials, every race tried so far failed to load (2023 Monza; 2023 and 2024 Monaco). The race-data audit is `python -m src.f1_forecasting.manifest`, which writes `results/race_manifest.csv`.
+
 Before training, generate a manifest containing:
 - Season, event, circuit, session, and race-weekend identifier.
 - Driver identifiers.
