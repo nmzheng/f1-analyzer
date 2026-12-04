@@ -1,0 +1,9 @@
+driver_only_run_id,traffic_aware_run_id,training_circuit,test_circuit,seed,horizon,driver_only_mae,traffic_aware_mae,improvement_mae,n_weekends
+demo-silverstone-synthetic,demo-silverstone-synthetic,Silverstone,Silverstone,0,full,9,0,9,2
+demo-silverstone-synthetic,demo-silverstone-synthetic,Silverstone,Silverstone,0,0.5s,4,0,4,2
+demo-silverstone-synthetic,demo-silverstone-synthetic,Silverstone,Silverstone,0,1s,8,0,8,2
+demo-silverstone-synthetic,demo-silverstone-synthetic,Silverstone,Silverstone,0,2s,16,0,16,2
+demo-silverstone-synthetic,demo-silverstone-synthetic,Silverstone,Monaco,0,full,19,9,10,2
+demo-silverstone-synthetic,demo-silverstone-synthetic,Silverstone,Monaco,0,0.5s,14,4,10,2
+demo-silverstone-synthetic,demo-silverstone-synthetic,Silverstone,Monaco,0,1s,18,8,10,2
+demo-silverstone-synthetic,demo-silverstone-synthetic,Silverstone,Monaco,0,2s,26,16,10,2

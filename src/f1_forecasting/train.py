@@ -1,0 +1,620 @@
+"""Train the stage A speed LSTM.
+
+Shared settings, and the defaults of :func:`train_speed_model`:
+
+- loss: mean squared error over the 8 scaled future speeds
+- optimizer: Adam, learning rate 0.001
+- batch size 128
+- maximum 50 epochs
+- early stopping after 5 epochs without a lower in-circuit validation MAE,
+  measured in km/h on the validation partition only
+
+``--smoke`` is explicit. It keeps those defaults and caps the run at 2
+epochs. The rows are a constructed 4 Hz lap table, cut by the window
+builder. That table is not a FastF1 session. Every smoke artifact is
+labeled synthetic.
+
+Run from the repository root:
+
+    .venv/bin/python -m src.f1_forecasting.train --smoke
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
+
+from src.f1_forecasting.model import (
+    DRIVER_ONLY,
+    DROPOUT,
+    FORECAST_STEPS,
+    HIDDEN_SIZE,
+    INPUT_STEPS,
+    MODEL_DEFINITION_VERSION,
+    NUM_LAYERS,
+    SAMPLE_RATE_HZ,
+    TRAFFIC_AWARE,
+    ChannelScaler,
+    Forecaster,
+    SpeedLSTM,
+    SpeedScaler,
+    build_speed_lstm,
+    channels_for_variant,
+    load_forecaster,
+    parameter_count_report,
+    save_checkpoint,
+)
+from src.f1_forecasting.windows import build_windows
+
+ROOT = Path(__file__).resolve().parents[2]
+
+DEFAULT_LEARNING_RATE = 0.001
+DEFAULT_BATCH_SIZE = 128
+DEFAULT_MAX_EPOCHS = 50
+DEFAULT_PATIENCE = 5
+SMOKE_MAX_EPOCHS = 2
+
+
+@dataclass(frozen=True)
+class SyntheticRamp:
+    """Windows from a constructed speed ramp. Not recorded telemetry."""
+
+    train_inputs: np.ndarray
+    train_targets: np.ndarray
+    val_inputs: np.ndarray
+    val_targets: np.ndarray
+    channels: tuple[str, ...]
+    variant: str
+    data: str
+    circuit: str
+
+
+@dataclass
+class TrainResult:
+    """What one training call saved and measured."""
+
+    checkpoint_path: Path
+    forecaster: Forecaster
+    config: dict
+    train_mse_initial: float
+    train_mse_final: float
+    best_validation_mae_kmh: float
+    epochs_completed: int
+    log: str
+
+
+def make_synthetic_ramp(
+    n_train: int = 256,
+    n_val: int = 64,
+    *,
+    variant: str = DRIVER_ONLY,
+    seed: int = 0,
+) -> SyntheticRamp:
+    """Build a deterministic ramp large enough to train without FastF1.
+
+    Each example is one driver window. Speed rises at a constant per-step
+    rate. The 8 targets are the next speeds on that same ramp, so they sit
+    strictly after the input window. Throttle, brake, RPM, gear, and lap
+    progress are functions of the same clock. When the variant is
+    traffic-aware, the car-ahead channels are filled and the validity flag
+    is 1. Distance stays positive. This is not a race session.
+    """
+
+    if n_train < 1 or n_val < 1:
+        raise ValueError("the synthetic ramp needs at least one train row and one val row")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise TypeError("seed must be an int")
+    channels = channels_for_variant(variant)
+    n_examples = n_train + n_val
+    total_steps = INPUT_STEPS + FORECAST_STEPS
+    inputs = np.zeros((n_examples, INPUT_STEPS, len(channels)), dtype=np.float64)
+    targets = np.zeros((n_examples, FORECAST_STEPS), dtype=np.float64)
+    clock = np.arange(total_steps, dtype=np.float64)
+    for index in range(n_examples):
+        base = 100.0 + (index % 20) * 2.5
+        slope = 0.5 + (index % 7) * 0.05
+        speed = base + slope * clock
+        throttle = np.clip(40.0 + slope * 30.0 + 0.25 * clock, 0.0, 100.0)
+        brake = np.full(total_steps, 1.0 if index % 11 == 0 else 0.0)
+        rpm = 7000.0 + speed * 25.0
+        gear = np.clip(np.floor(1.0 + speed / 45.0), 1.0, 8.0)
+        lap_progress = np.mod(0.02 * (index + seed) + clock / 200.0, 1.0)
+        series = {
+            "speed": speed,
+            "throttle": throttle,
+            "brake": brake,
+            "rpm": rpm,
+            "gear": gear,
+            "lap_progress": lap_progress,
+        }
+        if variant == TRAFFIC_AWARE:
+            ahead_speed = np.maximum(speed - 5.0 - 0.1 * clock, 0.0)
+            series["distance_to_car_ahead"] = 20.0 + (index % 9) * 3.0 + 0.4 * clock
+            series["car_ahead_speed"] = ahead_speed
+            series["relative_speed"] = speed - ahead_speed
+            series["car_ahead_throttle"] = np.clip(throttle - 5.0, 0.0, 100.0)
+            series["car_ahead_brake"] = np.full(total_steps, 1.0 if index % 13 == 0 else 0.0)
+            series["car_ahead_rpm"] = 6800.0 + ahead_speed * 25.0
+            series["car_ahead_gear"] = np.clip(np.floor(1.0 + ahead_speed / 45.0), 1.0, 8.0)
+            series["car_ahead_valid"] = np.ones(total_steps)
+        inputs[index] = np.stack([series[name][:INPUT_STEPS] for name in channels], axis=-1)
+        targets[index] = speed[INPUT_STEPS:]
+    return SyntheticRamp(
+        train_inputs=inputs[:n_train],
+        train_targets=targets[:n_train],
+        val_inputs=inputs[n_train:],
+        val_targets=targets[n_train:],
+        channels=channels,
+        variant=variant,
+        data="synthetic",
+        circuit="synthetic",
+    )
+
+
+def _epoch_limit(max_epochs: int, smoke: bool) -> int:
+    if isinstance(max_epochs, bool) or not isinstance(max_epochs, int) or max_epochs < 1:
+        raise ValueError("max_epochs must be a positive int")
+    if smoke:
+        return min(max_epochs, SMOKE_MAX_EPOCHS)
+    return max_epochs
+
+
+def _check_partition(
+    name: str,
+    inputs: np.ndarray,
+    targets: np.ndarray,
+    n_channels: int,
+) -> None:
+    features = np.asarray(inputs)
+    speeds = np.asarray(targets)
+    if features.ndim != 3 or features.shape[1:] != (INPUT_STEPS, n_channels):
+        raise ValueError(
+            f"{name} inputs must have shape (rows, {INPUT_STEPS}, {n_channels})"
+        )
+    if speeds.shape != (features.shape[0], FORECAST_STEPS):
+        raise ValueError(f"{name} targets must have shape (rows, {FORECAST_STEPS})")
+    if features.shape[0] < 1:
+        raise ValueError(f"{name} needs at least one row")
+    if not np.isfinite(features).all() or not np.isfinite(speeds).all():
+        raise ValueError(f"{name} contains NaN or infinite values")
+
+
+def _clone_state(model: nn.Module) -> dict[str, torch.Tensor]:
+    return {
+        key: value.detach().cpu().clone() for key, value in model.state_dict().items()
+    }
+
+
+def _training_mse(model: SpeedLSTM, features: torch.Tensor, targets: torch.Tensor) -> float:
+    """Mean squared error in the scaled target space, with dropout off."""
+
+    model.eval()
+    with torch.no_grad():
+        loss = nn.functional.mse_loss(model(features), targets)
+    if not torch.isfinite(loss):
+        raise RuntimeError("training MSE is not finite")
+    return float(loss.item())
+
+
+def _validation_mae_kmh(
+    model: SpeedLSTM,
+    features: torch.Tensor,
+    targets_kmh: np.ndarray,
+    target_scaler: SpeedScaler,
+) -> float:
+    """In-circuit validation MAE in km/h. This does not fit the scaler."""
+
+    model.eval()
+    with torch.no_grad():
+        scaled = model(features).detach().cpu().numpy()
+    predicted = target_scaler.inverse_transform(scaled)
+    mae = float(np.mean(np.abs(predicted - targets_kmh)))
+    if not np.isfinite(mae):
+        raise RuntimeError("validation MAE is not finite")
+    return mae
+
+
+def _run_epoch(
+    model: SpeedLSTM,
+    loader: DataLoader,
+    optimizer: torch.optim.Optimizer,
+) -> None:
+    model.train()
+    for batch_inputs, batch_targets in loader:
+        optimizer.zero_grad(set_to_none=True)
+        loss = nn.functional.mse_loss(model(batch_inputs), batch_targets)
+        if not torch.isfinite(loss):
+            raise RuntimeError("training loss is not finite")
+        loss.backward()
+        optimizer.step()
+
+
+def _jsonable(value):
+    if isinstance(value, dict):
+        return {str(key): _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(item) for item in value]
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.floating):
+        return float(value)
+    if isinstance(value, np.integer):
+        return int(value)
+    return value
+
+
+def format_run_log(record: dict) -> str:
+    """One line per field that a smoke run has to show."""
+
+    window = record["window"]
+    lines = [
+        f"data: {record['data']}",
+        f"circuit: {record['circuit']}",
+        f"variant: {record['variant']}",
+        f"channels: {','.join(record['channels'])}",
+        (
+            "window: "
+            f"input_steps={window['input_steps']} "
+            f"forecast_steps={window['forecast_steps']} "
+            f"sample_rate_hz={window['sample_rate_hz']}"
+        ),
+        f"seed: {record['seed']}",
+        f"epoch_count: {record['epoch_count']}",
+        f"max_epochs: {record['max_epochs']}",
+        f"smoke: {str(record['smoke']).lower()}",
+        f"epoch_limit: {record['epoch_limit']}",
+        f"learning_rate: {record['learning_rate']}",
+        f"batch_size: {record['batch_size']}",
+        f"patience: {record['patience']}",
+        f"loss: {record['loss']}",
+        f"optimizer: {record['optimizer']}",
+        f"initialization: {record['initialization']}",
+        f"model_definition_version: {record['model_definition_version']}",
+        f"parameter_count: {record['parameter_count']}",
+        f"traffic_parameter_count_difference: {record['traffic_parameter_count_difference']}",
+        f"parameter_difference_note: {record['parameter_difference_note']}",
+        f"train_mse_initial: {record['train_mse_initial']:.8f}",
+    ]
+    for epoch in record["epochs"]:
+        lines.append(
+            f"epoch {epoch['epoch']} train_mse={epoch['train_mse']:.8f} "
+            f"val_mae_kmh={epoch['val_mae_kmh']:.8f}"
+        )
+    lines.extend(
+        [
+            f"saved_epoch: {record['saved_epoch']}",
+            f"train_mse_final: {record['train_mse_final']:.8f}",
+            f"best_validation_mae_kmh: {record['best_validation_mae_kmh']:.8f}",
+            f"checkpoint: {record['checkpoint']}",
+            f"checkpoint_label: {record['label']}",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def train_speed_model(
+    train_inputs: np.ndarray,
+    train_targets: np.ndarray,
+    val_inputs: np.ndarray,
+    val_targets: np.ndarray,
+    *,
+    variant: str = DRIVER_ONLY,
+    seed: int = 0,
+    learning_rate: float = DEFAULT_LEARNING_RATE,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    max_epochs: int = DEFAULT_MAX_EPOCHS,
+    patience: int = DEFAULT_PATIENCE,
+    checkpoint_path: Path,
+    circuit: str = "synthetic",
+    synthetic: bool = True,
+    smoke: bool = False,
+) -> TrainResult:
+    """Fit scalers on the training rows, then train from scratch.
+
+    ``val_inputs`` and ``val_targets`` are the in-circuit validation
+    partition. They are scored for early stopping and are not used to
+    compute scaler mean or scale. Targets are speeds in km/h. The loss
+    is MSE on those speeds after the training-set scaler is applied.
+
+    The returned checkpoint is the epoch with the lowest validation MAE.
+    Early stopping ends the run after ``patience`` epochs that did not
+    improve that MAE. A smoke run still uses the default budget as its
+    configured maximum and then caps the epochs actually run at 2.
+    """
+
+    if smoke and not synthetic:
+        raise ValueError("a smoke run uses synthetic data and must be labeled synthetic")
+    if not isinstance(circuit, str) or not circuit:
+        raise ValueError("circuit must be a non-empty string")
+    if not learning_rate > 0:
+        raise ValueError("learning_rate must be positive")
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+        raise ValueError("batch_size must be a positive int")
+    if isinstance(patience, bool) or not isinstance(patience, int) or patience < 1:
+        raise ValueError("patience must be a positive int")
+    channels = channels_for_variant(variant)
+    _check_partition("train", train_inputs, train_targets, len(channels))
+    _check_partition("val", val_inputs, val_targets, len(channels))
+    limit = _epoch_limit(max_epochs, smoke)
+
+    # Training rows only. The validation partition is transformed later
+    # and is not an argument to either fit.
+    input_scaler = ChannelScaler.fit(train_inputs)
+    target_scaler = SpeedScaler.fit(train_targets)
+    if input_scaler.n_rows != len(train_inputs) or target_scaler.n_rows != len(train_targets):
+        raise RuntimeError("scaler row count does not match the training partition")
+
+    counts = parameter_count_report(seed=seed)
+    model = build_speed_lstm(variant, seed=seed)
+    train_x = torch.tensor(input_scaler.transform(train_inputs), dtype=torch.float32)
+    train_y = torch.tensor(target_scaler.transform(train_targets), dtype=torch.float32)
+    val_x = torch.tensor(input_scaler.transform(val_inputs), dtype=torch.float32)
+    val_targets_kmh = np.asarray(val_targets, dtype=np.float64)
+
+    generator = torch.Generator()
+    generator.manual_seed(seed)
+    loader = DataLoader(
+        TensorDataset(train_x, train_y),
+        batch_size=batch_size,
+        shuffle=True,
+        generator=generator,
+        drop_last=False,
+    )
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+
+    initial_mse = _training_mse(model, train_x, train_y)
+    best_mae = float("inf")
+    best_epoch = 0
+    best_state = _clone_state(model)
+    stall = 0
+    epoch_rows: list[dict] = []
+    for epoch in range(1, limit + 1):
+        _run_epoch(model, loader, optimizer)
+        train_mse = _training_mse(model, train_x, train_y)
+        val_mae = _validation_mae_kmh(model, val_x, val_targets_kmh, target_scaler)
+        epoch_rows.append(
+            {"epoch": epoch, "train_mse": train_mse, "val_mae_kmh": val_mae}
+        )
+        if val_mae < best_mae:
+            best_mae = val_mae
+            best_epoch = epoch
+            best_state = _clone_state(model)
+            stall = 0
+        else:
+            stall += 1
+            if stall >= patience:
+                break
+
+    model.load_state_dict(best_state)
+    final_mse = _training_mse(model, train_x, train_y)
+    label = "synthetic" if synthetic else "recorded"
+    checkpoint_path = Path(checkpoint_path)
+    try:
+        displayed_checkpoint = str(checkpoint_path.resolve().relative_to(ROOT))
+    except ValueError:
+        displayed_checkpoint = str(checkpoint_path)
+    record = {
+        "data": label,
+        "label": label,
+        "circuit": circuit,
+        "variant": variant,
+        "channels": list(channels),
+        "window": {
+            "input_steps": INPUT_STEPS,
+            "forecast_steps": FORECAST_STEPS,
+            "sample_rate_hz": SAMPLE_RATE_HZ,
+        },
+        "seed": seed,
+        "epoch_count": len(epoch_rows),
+        "max_epochs": max_epochs,
+        "smoke": bool(smoke),
+        "epoch_limit": limit,
+        "learning_rate": learning_rate,
+        "batch_size": batch_size,
+        "patience": patience,
+        "loss": "mse",
+        "optimizer": "adam",
+        "initialization": "from_scratch",
+        "early_stopping": "in_circuit_validation_mae",
+        "model_definition_version": MODEL_DEFINITION_VERSION,
+        "hidden_size": HIDDEN_SIZE,
+        "num_layers": NUM_LAYERS,
+        "dropout": DROPOUT,
+        "parameter_count": counts["traffic_aware"] if variant == TRAFFIC_AWARE else counts["driver_only"],
+        "traffic_parameter_count_difference": counts["difference"],
+        "parameter_difference_note": counts["note"],
+        "train_mse_initial": initial_mse,
+        "train_mse_final": final_mse,
+        "saved_epoch": best_epoch,
+        "best_validation_mae_kmh": best_mae,
+        "epochs": epoch_rows,
+        "checkpoint": displayed_checkpoint,
+    }
+    if synthetic:
+        record["data"] = "synthetic"
+        record["label"] = "synthetic"
+        record["source"] = "synthetic ramp"
+    forecaster = Forecaster(
+        model=model,
+        input_scaler=input_scaler,
+        target_scaler=target_scaler,
+        feature_order=channels,
+        variant=variant,
+        model_definition_version=MODEL_DEFINITION_VERSION,
+        synthetic=synthetic,
+        circuit=circuit,
+        data=label,
+    )
+    save_checkpoint(checkpoint_path, forecaster, record)
+    if smoke:
+        sidecar = checkpoint_path.with_suffix(".json")
+        sidecar.write_text(json.dumps(_jsonable(record), indent=2) + "\n", encoding="utf-8")
+    log = format_run_log(record)
+    print(log)
+    return TrainResult(
+        checkpoint_path=checkpoint_path,
+        forecaster=forecaster,
+        config=record,
+        train_mse_initial=initial_mse,
+        train_mse_final=final_mse,
+        best_validation_mae_kmh=best_mae,
+        epochs_completed=len(epoch_rows),
+        log=log,
+    )
+
+
+def synthetic_smoke_laps(variant: str = DRIVER_ONLY, seed: int = 0) -> pd.DataFrame:
+    """Construct a 4 Hz lap table for ``--smoke``. Not a FastF1 session.
+
+    Two training laps and one validation lap. Each lap lasts 40 seconds
+    including both endpoints, which is 161 samples. The window builder
+    keeps 29 windows per lap: cutoffs at 9.75s, 10.75s, ..., 37.75s.
+    Training uses weekend ``synthetic-train`` (58 windows). Validation
+    uses weekend ``synthetic-val`` (29 windows). Partitions are whole
+    weekends, assigned before the windows are cut.
+    """
+
+    if variant not in {DRIVER_ONLY, TRAFFIC_AWARE}:
+        raise ValueError(f"unknown variant {variant!r}")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise TypeError("seed must be an int")
+    frames = [
+        _smoke_lap("synthetic-train", lap=1, speed_base=100.0 + seed, variant=variant),
+        _smoke_lap("synthetic-train", lap=2, speed_base=190.0 + seed, variant=variant),
+        _smoke_lap("synthetic-val", lap=1, speed_base=300.0 + seed, variant=variant),
+    ]
+    return pd.concat(frames, ignore_index=True)
+
+
+def _smoke_lap(weekend: str, lap: int, speed_base: float, variant: str) -> pd.DataFrame:
+    """One regular ramp lap. Speed steps by 0.5 km/h per 4 Hz sample."""
+
+    n_samples = 40 * SAMPLE_RATE_HZ + 1
+    step = np.arange(n_samples, dtype=np.float64)
+    time = step / SAMPLE_RATE_HZ
+    speed = speed_base + 0.5 * step
+    frame = {
+        "weekend": weekend,
+        "session": "synthetic",
+        "driver": "SYN",
+        "lap": lap,
+        "time": time,
+        "speed": speed,
+        "throttle": np.full(n_samples, 70.0),
+        "brake": np.zeros(n_samples),
+        "rpm": 7000.0 + speed,
+        "gear": np.full(n_samples, 5.0),
+        "lap_progress": time / 40.0,
+    }
+    if variant == TRAFFIC_AWARE:
+        frame["gap_m"] = np.full(n_samples, 25.0)
+        frame["ahead_speed"] = speed - 5.0
+        frame["relative_speed"] = np.full(n_samples, 5.0)
+        frame["ahead_throttle"] = np.full(n_samples, 55.0)
+        frame["ahead_brake"] = np.zeros(n_samples)
+        frame["ahead_rpm"] = 6400.0 + frame["ahead_speed"]
+        frame["ahead_gear"] = np.full(n_samples, 4.0)
+        frame["ahead_valid"] = np.ones(n_samples)
+        frame["ahead_id"] = "SYN"
+    return pd.DataFrame(frame)
+
+
+def _smoke_checkpoint(variant: str) -> Path:
+    if variant not in {DRIVER_ONLY, TRAFFIC_AWARE}:
+        raise ValueError(f"unknown variant {variant!r}")
+    return ROOT / "checkpoints" / f"smoke_synthetic_{variant}.pt"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Train on windows from a synthetic lap table. ``--smoke`` is required."""
+
+    parser = argparse.ArgumentParser(description="Train the stage A speed LSTM.")
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help=(
+            "Cap training at 2 epochs on windows from a synthetic lap table. "
+            "The configured maximum stays 50. Artifacts are labeled synthetic. "
+            "No FastF1 session is loaded."
+        ),
+    )
+    parser.add_argument(
+        "--variant",
+        choices=(DRIVER_ONLY, TRAFFIC_AWARE),
+        default=DRIVER_ONLY,
+    )
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--checkpoint", type=Path, default=None)
+    args = parser.parse_args(argv)
+    if not args.smoke:
+        parser.error(
+            "pass --smoke. This command trains on a synthetic lap table and "
+            "does not read a FastF1 session."
+        )
+    checkpoint = args.checkpoint or _smoke_checkpoint(args.variant)
+    built = build_windows(synthetic_smoke_laps(args.variant, seed=args.seed))
+    train_index = np.array(
+        [i for i, example in enumerate(built.example_ids) if example.weekend == "synthetic-train"],
+        dtype=int,
+    )
+    val_index = np.array(
+        [i for i, example in enumerate(built.example_ids) if example.weekend == "synthetic-val"],
+        dtype=int,
+    )
+    print("window_source: synthetic lap table")
+    print("fastf1_session_loaded: false")
+    print(
+        "window_rejections: "
+        + " ".join(f"{name}={count}" for name, count in built.rejections.items())
+    )
+    print(f"window_train_rows: {train_index.size}")
+    print(f"window_val_rows: {val_index.size}")
+    print(f"window_channels: {','.join(built.channels)}")
+    if built.channels != channels_for_variant(args.variant):
+        print("window channels do not match the requested variant", file=sys.stderr)
+        return 1
+    if train_index.size < 1 or val_index.size < 1:
+        print("synthetic window build produced an empty partition", file=sys.stderr)
+        return 1
+    result = train_speed_model(
+        built.inputs[train_index],
+        built.targets[train_index],
+        built.inputs[val_index],
+        built.targets[val_index],
+        variant=args.variant,
+        seed=args.seed,
+        checkpoint_path=checkpoint,
+        circuit="synthetic",
+        synthetic=True,
+        smoke=True,
+    )
+    reloaded = load_forecaster(result.checkpoint_path)
+    speeds = reloaded.predict(built.inputs[train_index[0]])
+    if speeds.shape != (FORECAST_STEPS,) or not np.isfinite(speeds).all():
+        print("reloaded predict did not return 8 finite km/h speeds", file=sys.stderr)
+        return 1
+    if not reloaded.synthetic or reloaded.data != "synthetic":
+        print("reloaded checkpoint is not labeled synthetic", file=sys.stderr)
+        return 1
+    print(f"reloaded_predict_shape: {tuple(speeds.shape)}")
+    print(f"reloaded_predict_units: {reloaded.target_scaler.units}")
+    print(
+        "reloaded_predict_kmh: "
+        + np.array2string(speeds, precision=4, separator=", ")
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

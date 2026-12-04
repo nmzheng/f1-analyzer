@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+# Downloaded FastF1 sessions and the FastF1 cache. Do not commit.
+data/
+data/cache/
+cache/
+checkpoints/
+*.pt
+*.npz
+.env
+.DS_Store

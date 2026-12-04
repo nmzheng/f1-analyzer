@@ -1,0 +1,82 @@
+{
+  "source": "FastF1",
+  "fastf1_version": "3.10.0",
+  "cache_dir": "data/cache",
+  "sample_laps_limit": 5,
+  "lap_sample_rule": "Choose the driver with the most laps whose LapTime is present. Break ties by driver code, A to Z. Keep the first 5 of those laps in LapNumber order.",
+  "sessions": [],
+  "errors": [
+    {
+      "season": 2024,
+      "event_query": "Monaco",
+      "error_type": "DownloadFailed",
+      "error": "DataNotLoadedError: The data you are trying to access has not been loaded yet. See `Session.load`",
+      "fastf1_warnings": [
+        "Failed to authenticate with Formula 1 account, continuing without authentication: No F1 account credentials available. Set the environment variables F1_USERNAME and F1_PASSWORD.",
+        "Failed to load session info data!",
+        "Failed to load extended driver information!",
+        "Failed to load session status data!",
+        "Failed to load total lap count!",
+        "Failed to load track status data!",
+        "Failed to load timing data!",
+        "Failed to add first lap time from Ergast for drivers: ['16', '81', '55', '4', '63', '1', '44', '22', '23', '10', '18', '3', '14', '2', '77', '24']",
+        "Car telemetry data is unavailable!",
+        "Car position data is unavailable!",
+        "Failed to determine `Session.t0_date`!",
+        "Failed to load weather data!"
+      ],
+      "f1_username_set": false,
+      "f1_password_set": false,
+      "livetiming_requests": [
+        {
+          "host": "livetiming.formula1.com",
+          "status": 401,
+          "content_type": null,
+          "bytes": 0
+        },
+        {
+          "host": "livetiming-mirror.fastf1.dev",
+          "status": 404,
+          "content_type": "text/html",
+          "bytes": 27150
+        }
+      ]
+    },
+    {
+      "season": 2023,
+      "event_query": "Monaco",
+      "error_type": "DownloadFailed",
+      "error": "DataNotLoadedError: The data you are trying to access has not been loaded yet. See `Session.load`",
+      "fastf1_warnings": [
+        "Failed to authenticate with Formula 1 account, continuing without authentication: No F1 account credentials available. Set the environment variables F1_USERNAME and F1_PASSWORD.",
+        "Failed to load session info data!",
+        "Failed to load extended driver information!",
+        "Failed to load session status data!",
+        "Failed to load total lap count!",
+        "Failed to load track status data!",
+        "Failed to load timing data!",
+        "Failed to add first lap time from Ergast for drivers: ['1', '14', '31', '55', '44', '16', '10', '63', '22', '4', '81', '21', '23', '77', '2', '20', '18', '11', '24', '27']",
+        "Car telemetry data is unavailable!",
+        "Car position data is unavailable!",
+        "Failed to determine `Session.t0_date`!",
+        "Failed to load weather data!"
+      ],
+      "f1_username_set": false,
+      "f1_password_set": false,
+      "livetiming_requests": [
+        {
+          "host": "livetiming.formula1.com",
+          "status": 401,
+          "content_type": null,
+          "bytes": 0
+        },
+        {
+          "host": "livetiming-mirror.fastf1.dev",
+          "status": 404,
+          "content_type": "text/html",
+          "bytes": 27150
+        }
+      ]
+    }
+  ]
+}
