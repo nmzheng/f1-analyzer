@@ -14,14 +14,18 @@ epochs. The rows are a constructed 4 Hz lap table, cut by the window
 builder. That table is not a FastF1 session. Every smoke artifact is
 labeled synthetic.
 
-``--circuit Silverstone`` trains the driver-only model on the cached
-train seasons and selects the checkpoint with the validation season.
-The test season is not loaded.
+``--circuit Silverstone`` trains on the cached train seasons and selects
+the checkpoint with the validation season. ``--variant driver-only`` uses
+the driver's own channels. ``--variant traffic-aware`` adds the car
+physically ahead and scores the saved driver-only checkpoint on those
+same kept windows. It does not train another driver-only model. The test
+season is not loaded.
 
 Run from the repository root:
 
     .venv/bin/python -m src.f1_forecasting.train --smoke
     .venv/bin/python -m src.f1_forecasting.train --circuit Silverstone
+    .venv/bin/python -m src.f1_forecasting.train --circuit Silverstone --variant traffic-aware
 """
 
 from __future__ import annotations
@@ -48,6 +52,7 @@ from src.f1_forecasting.laps import load_training_lap_table, training_seasons
 from src.f1_forecasting.manifest import weekend_id
 from src.f1_forecasting.model import (
     DRIVER_ONLY,
+    DRIVER_ONLY_CHANNELS,
     DROPOUT,
     FORECAST_STEPS,
     HIDDEN_SIZE,
@@ -357,6 +362,16 @@ def format_run_log(record: dict) -> str:
         lines.append(
             f"validation_linear_mae_kmh: {record['validation_linear_mae_kmh']:.8f}"
         )
+    if "driver_only_shared_window_validation_mae_kmh" in record:
+        lines.append(
+            "driver_only_shared_window_validation_mae_kmh: "
+            f"{record['driver_only_shared_window_validation_mae_kmh']:.8f}"
+        )
+    if "windows_dropped_for_car_ahead_change" in record:
+        lines.append(
+            "windows_dropped_for_car_ahead_change: "
+            f"{record['windows_dropped_for_car_ahead_change']}"
+        )
     return "\n".join(lines)
 
 
@@ -646,6 +661,120 @@ def _recorded_checkpoint(circuit: str, variant: str, seed: int) -> Path:
     return ROOT / "checkpoints" / f"{circuit.lower()}_{variant}_seed{seed}.pt"
 
 
+def driver_only_inputs(inputs: np.ndarray, channels: tuple[str, ...]) -> np.ndarray:
+    """Leading driver-only channels from a traffic-aware window tensor.
+
+    The paired comparison scores the saved driver-only model on these
+    channels of the windows the traffic rules kept. It does not build a
+    second window set.
+    """
+
+    width = len(DRIVER_ONLY_CHANNELS)
+    if tuple(channels[:width]) != DRIVER_ONLY_CHANNELS:
+        raise ValueError("driver-only channels are not the leading channels")
+    features = np.asarray(inputs)
+    if features.ndim != 3 or features.shape[-1] != len(channels):
+        raise ValueError("inputs do not match the channel list")
+    return features[:, :, :width]
+
+
+def _forecaster_mae_kmh(
+    forecaster: Forecaster,
+    inputs: np.ndarray,
+    targets: np.ndarray,
+    *,
+    batch_size: int = 512,
+) -> float:
+    """MAE in km/h using the checkpoint's saved scalers. Nothing is refit."""
+
+    features = np.asarray(inputs)
+    actual = np.asarray(targets, dtype=np.float64)
+    absolute_error = 0.0
+    count = 0
+    for start in range(0, features.shape[0], batch_size):
+        stop = start + batch_size
+        predicted = forecaster.predict(features[start:stop])
+        error = np.abs(predicted - actual[start:stop])
+        absolute_error += float(error.sum())
+        count += int(error.size)
+    if count < 1:
+        raise RuntimeError("shared-window MAE has no target elements")
+    mae = absolute_error / count
+    if not np.isfinite(mae):
+        raise RuntimeError("shared-window MAE is not finite")
+    return mae
+
+
+def _driver_only_history(circuit: str, seed: int) -> dict:
+    """Saved driver-only run record, if one was written. Not a new training run."""
+
+    summary_path = (
+        ROOT / "results" / circuit.lower() / f"{DRIVER_ONLY}_seed{seed}_validation.json"
+    )
+    if summary_path.is_file():
+        return json.loads(summary_path.read_text(encoding="utf-8"))
+    checkpoint = _recorded_checkpoint(circuit, DRIVER_ONLY, seed)
+    if not checkpoint.is_file():
+        return {}
+    try:
+        payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    except TypeError:
+        payload = torch.load(checkpoint, map_location="cpu")
+    record = payload.get("record") if isinstance(payload, dict) else None
+    return record if isinstance(record, dict) else {}
+
+
+def _score_saved_driver_only(
+    circuit: str,
+    seed: int,
+    inputs: np.ndarray,
+    targets: np.ndarray,
+) -> dict:
+    """Score the existing driver-only checkpoint. Do not train another one."""
+
+    path = _recorded_checkpoint(circuit, DRIVER_ONLY, seed)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"missing driver-only checkpoint {path}. "
+            "Refusing to start another driver-only training run."
+        )
+    forecaster = load_forecaster(path)
+    if forecaster.variant != DRIVER_ONLY or forecaster.synthetic or forecaster.circuit != circuit:
+        raise RuntimeError(
+            f"{path} is not the recorded {circuit} driver-only checkpoint"
+        )
+    mae = _forecaster_mae_kmh(forecaster, inputs, targets)
+    history = _driver_only_history(circuit, seed)
+    try:
+        displayed = str(path.resolve().relative_to(ROOT))
+    except ValueError:
+        displayed = str(path)
+    scored = {
+        "driver_only_checkpoint": displayed,
+        "driver_only_retrained": False,
+        "driver_only_shared_window_validation_mae_kmh": mae,
+        "paired_comparison": (
+            "Both models are scored on the windows kept after the traffic "
+            "rules. A window is dropped when the car ahead changes inside "
+            "the 10 s input while ahead_valid is 1. The driver-only model "
+            "was not retrained. It was trained on the larger driver-only "
+            "window set, which had no traffic columns and did not apply "
+            "that filter. Clear air stays in the kept set with ahead_valid "
+            "0 and the traffic channels set to 0."
+        ),
+    }
+    trained_rows = history.get("window_train_rows")
+    original_val_rows = history.get("window_val_rows")
+    original_mae = history.get("best_validation_mae_kmh")
+    if trained_rows is not None:
+        scored["driver_only_trained_window_rows"] = int(trained_rows)
+    if original_val_rows is not None:
+        scored["driver_only_original_validation_windows"] = int(original_val_rows)
+    if original_mae is not None:
+        scored["driver_only_original_validation_mae_kmh"] = float(original_mae)
+    return scored
+
+
 def _run_smoke(args) -> int:
     checkpoint = args.checkpoint or _smoke_checkpoint(args.variant)
     built = build_windows(synthetic_smoke_laps(args.variant, seed=args.seed))
@@ -704,15 +833,14 @@ def _run_smoke(args) -> int:
 def _run_recorded(args) -> int:
     """Train on cached train seasons and score the validation season only."""
 
-    if args.variant != DRIVER_ONLY:
-        print(
-            "recorded training builds driver-only channels. "
-            "The car ahead is not loaded, so the traffic-aware model cannot be trained yet.",
-            file=sys.stderr,
-        )
+    if args.variant not in {DRIVER_ONLY, TRAFFIC_AWARE}:
+        print(f"unknown variant {args.variant}", file=sys.stderr)
         return 2
     train_years, val_years = training_seasons()
-    table, info = load_training_lap_table(args.circuit)
+    table, info = load_training_lap_table(
+        args.circuit,
+        traffic=args.variant == TRAFFIC_AWARE,
+    )
     print(f"building windows from {len(table)} telemetry rows", flush=True)
     built = build_windows(table)
     if built.channels != channels_for_variant(args.variant):
@@ -755,6 +883,41 @@ def _run_recorded(args) -> int:
     val_inputs = built.inputs[val_index]
     val_targets = built.targets[val_index]
     baselines = _validation_baselines(val_inputs, val_targets)
+    comparison: dict = {}
+    if args.variant == TRAFFIC_AWARE:
+        print(
+            "scoring saved driver-only checkpoint on the shared validation windows",
+            flush=True,
+        )
+        try:
+            comparison = _score_saved_driver_only(
+                args.circuit,
+                args.seed,
+                driver_only_inputs(val_inputs, built.channels),
+                val_targets,
+            )
+        except (FileNotFoundError, RuntimeError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        valid_flag = val_inputs[:, :, -1]
+        comparison["validation_ahead_valid_step_fraction"] = float(np.mean(valid_flag))
+        comparison["train_ahead_valid_step_fraction"] = float(np.mean(train_inputs[:, :, -1]))
+        comparison["windows_dropped_for_car_ahead_change"] = int(
+            built.rejections["traffic_identity"]
+        )
+        for key in ("traffic", "ahead_identity", "fastf1_version", "ahead_valid_fraction"):
+            if key in info:
+                comparison[key] = info[key]
+        print(
+            "driver_only_shared_window_validation_mae_kmh: "
+            f"{comparison['driver_only_shared_window_validation_mae_kmh']:.8f}",
+            flush=True,
+        )
+        print(
+            "windows_dropped_for_car_ahead_change: "
+            f"{comparison['windows_dropped_for_car_ahead_change']}",
+            flush=True,
+        )
     checkpoint = args.checkpoint or _recorded_checkpoint(args.circuit, args.variant, args.seed)
     result = train_speed_model(
         train_inputs,
@@ -778,6 +941,7 @@ def _run_recorded(args) -> int:
             "filters": info["filters"],
             "skipped_drivers": info["skipped_drivers"],
             **baselines,
+            **comparison,
             **_git_state(),
             "window_rejections": built.rejections,
             "window_train_rows": int(train_index.size),
@@ -788,6 +952,13 @@ def _run_recorded(args) -> int:
     improvement = baselines["validation_persistence_mae_kmh"] - result.best_validation_mae_kmh
     summary = dict(result.config)
     summary["validation_improvement_vs_persistence_kmh"] = improvement
+    if args.variant == TRAFFIC_AWARE:
+        driver_mae = comparison["driver_only_shared_window_validation_mae_kmh"]
+        versus_driver = driver_mae - result.best_validation_mae_kmh
+        summary["validation_improvement_vs_driver_only_kmh"] = versus_driver
+        summary["traffic_helped"] = bool(versus_driver > 0.0)
+        print(f"validation_improvement_vs_driver_only_kmh: {versus_driver:.8f}")
+        print(f"traffic_helped: {str(summary['traffic_helped']).lower()}")
     summary_path = (
         ROOT / "results" / args.circuit.lower() / f"{args.variant}_seed{args.seed}_validation.json"
     )
@@ -805,8 +976,8 @@ def _run_recorded(args) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Train on a synthetic lap table, or on cached train and validation races."""
+def build_parser() -> argparse.ArgumentParser:
+    """Command-line parser. Parsing does not load a session or train."""
 
     parser = argparse.ArgumentParser(description="Train the stage A speed LSTM.")
     parser.add_argument(
@@ -822,8 +993,10 @@ def main(argv: list[str] | None = None) -> int:
         "--circuit",
         choices=CANONICAL_CIRCUITS,
         help=(
-            "Train the driver-only model on this circuit's cached train seasons "
-            "and select the checkpoint with the validation season. "
+            "Train on this circuit's cached train seasons and select the "
+            "checkpoint with the validation season. driver-only omits the "
+            "car ahead. traffic-aware loads it and scores the saved "
+            "driver-only checkpoint on the same kept windows. "
             "The test season is not loaded."
         ),
     )
@@ -835,6 +1008,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max-epochs", type=int, default=DEFAULT_MAX_EPOCHS)
     parser.add_argument("--checkpoint", type=Path, default=None)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Train on a synthetic lap table, or on cached train and validation races."""
+
+    parser = build_parser()
     args = parser.parse_args(argv)
     if args.smoke and args.circuit:
         parser.error("pass either --smoke or --circuit")

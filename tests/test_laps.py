@@ -71,7 +71,15 @@ def test_cli_requires_smoke_or_circuit():
         main([])
 
 
-def test_cli_refuses_traffic_aware_recorded_training(capsys):
-    status = main(["--circuit", "Silverstone", "--variant", "traffic-aware"])
-    assert status == 2
-    assert "driver-only" in capsys.readouterr().err
+def test_parser_accepts_recorded_traffic_aware():
+    """Parsing does not load FastF1. Recorded traffic-aware is a real variant."""
+
+    from src.f1_forecasting.train import build_parser
+
+    args = build_parser().parse_args(
+        ["--circuit", "Silverstone", "--variant", "traffic-aware", "--seed", "0"]
+    )
+    assert args.circuit == "Silverstone"
+    assert args.variant == "traffic-aware"
+    assert args.seed == 0
+    assert args.smoke is False
