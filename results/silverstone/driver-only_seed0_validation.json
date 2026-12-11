@@ -1,0 +1,152 @@
+{
+  "data": "recorded",
+  "label": "recorded",
+  "circuit": "Silverstone",
+  "variant": "driver-only",
+  "channels": [
+    "speed",
+    "throttle",
+    "brake",
+    "rpm",
+    "gear",
+    "lap_progress"
+  ],
+  "window": {
+    "input_steps": 40,
+    "forecast_steps": 8,
+    "sample_rate_hz": 4
+  },
+  "seed": 0,
+  "epoch_count": 16,
+  "max_epochs": 50,
+  "smoke": false,
+  "epoch_limit": 50,
+  "learning_rate": 0.001,
+  "batch_size": 128,
+  "patience": 5,
+  "loss": "mse",
+  "optimizer": "adam",
+  "initialization": "from_scratch",
+  "early_stopping": "in_circuit_validation_mae",
+  "model_definition_version": "stage-a-speed-lstm-v1",
+  "hidden_size": 64,
+  "num_layers": 2,
+  "dropout": 0.1,
+  "parameter_count": 52232,
+  "traffic_parameter_count_difference": 2048,
+  "parameter_difference_note": "The traffic-aware model keeps every driver-only channel and adds 8 car-ahead channels. Those extra inputs change only the first LSTM layer's input-to-hidden matrix: 4 gates * hidden size 64 * 8 extra channels = 2048 parameters. The second layer, the biases, the recurrent weights, and the 8-speed head stay the same size. No extra channel is dropped.",
+  "train_mse_initial": 1.002980487531549,
+  "train_mse_final": 0.006332666889225875,
+  "saved_epoch": 11,
+  "best_validation_mae_kmh": 4.24143339297817,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_mse": 0.015570339091971482,
+      "val_mae_kmh": 6.72591423480058
+    },
+    {
+      "epoch": 2,
+      "train_mse": 0.010209529100038474,
+      "val_mae_kmh": 5.617943959205152
+    },
+    {
+      "epoch": 3,
+      "train_mse": 0.009256701400014108,
+      "val_mae_kmh": 5.220256864683108
+    },
+    {
+      "epoch": 4,
+      "train_mse": 0.008795096992981434,
+      "val_mae_kmh": 5.031074422961816
+    },
+    {
+      "epoch": 5,
+      "train_mse": 0.007458014355401306,
+      "val_mae_kmh": 4.5774933588298214
+    },
+    {
+      "epoch": 6,
+      "train_mse": 0.007172747835149505,
+      "val_mae_kmh": 4.64735254207735
+    },
+    {
+      "epoch": 7,
+      "train_mse": 0.007442059537332599,
+      "val_mae_kmh": 4.62152745428774
+    },
+    {
+      "epoch": 8,
+      "train_mse": 0.007573667968693661,
+      "val_mae_kmh": 4.286337531151178
+    },
+    {
+      "epoch": 9,
+      "train_mse": 0.006624918896516357,
+      "val_mae_kmh": 4.505549369470561
+    },
+    {
+      "epoch": 10,
+      "train_mse": 0.006271487686194704,
+      "val_mae_kmh": 4.254116845279734
+    },
+    {
+      "epoch": 11,
+      "train_mse": 0.006332666889225875,
+      "val_mae_kmh": 4.24143339297817
+    },
+    {
+      "epoch": 12,
+      "train_mse": 0.006725520578321029,
+      "val_mae_kmh": 4.269553377595559
+    },
+    {
+      "epoch": 13,
+      "train_mse": 0.006148672308648555,
+      "val_mae_kmh": 4.378960948138189
+    },
+    {
+      "epoch": 14,
+      "train_mse": 0.006095722277364704,
+      "val_mae_kmh": 4.2684787410903
+    },
+    {
+      "epoch": 15,
+      "train_mse": 0.006255868589004394,
+      "val_mae_kmh": 4.248835927542589
+    },
+    {
+      "epoch": 16,
+      "train_mse": 0.006192420592325422,
+      "val_mae_kmh": 4.361171282548761
+    }
+  ],
+  "checkpoint": "checkpoints/silverstone_driver-only_seed0.pt",
+  "source": "FastF1",
+  "train_seasons": [
+    2022,
+    2023
+  ],
+  "val_seasons": [
+    2024
+  ],
+  "test_seasons_loaded": false,
+  "track_length_m": 5891.0,
+  "lap_progress": "distance integrated from the lap start with each sample's own speed, divided by the published circuit length in metres",
+  "filters": "complete lap, green flag, no pit entry or exit, dry",
+  "skipped_drivers": [],
+  "validation_persistence_mae_kmh": 21.84479264567669,
+  "validation_linear_mae_kmh": 21.07709997650376,
+  "git_commit": "493c8543aa0dfbe0287278fae1e460126a05046e",
+  "git_dirty": true,
+  "window_rejections": {
+    "gap": 33852,
+    "pit": 0,
+    "traffic_identity": 0,
+    "missing": 0
+  },
+  "window_train_rows": 93846,
+  "window_val_rows": 34048,
+  "test_scored": false,
+  "validation_improvement_vs_persistence_kmh": 17.60335925269852
+}

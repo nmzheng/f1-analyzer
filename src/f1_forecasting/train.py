@@ -14,15 +14,21 @@ epochs. The rows are a constructed 4 Hz lap table, cut by the window
 builder. That table is not a FastF1 session. Every smoke artifact is
 labeled synthetic.
 
+``--circuit Silverstone`` trains the driver-only model on the cached
+train seasons and selects the checkpoint with the validation season.
+The test season is not loaded.
+
 Run from the repository root:
 
     .venv/bin/python -m src.f1_forecasting.train --smoke
+    .venv/bin/python -m src.f1_forecasting.train --circuit Silverstone
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,6 +39,13 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
+from src.f1_forecasting.baselines import (
+    linear_extrapolation_forecast,
+    persistence_forecast,
+)
+from src.f1_forecasting.evaluate import CANONICAL_CIRCUITS
+from src.f1_forecasting.laps import load_training_lap_table, training_seasons
+from src.f1_forecasting.manifest import weekend_id
 from src.f1_forecasting.model import (
     DRIVER_ONLY,
     DROPOUT,
@@ -194,15 +207,37 @@ def _clone_state(model: nn.Module) -> dict[str, torch.Tensor]:
     }
 
 
-def _training_mse(model: SpeedLSTM, features: torch.Tensor, targets: torch.Tensor) -> float:
-    """Mean squared error in the scaled target space, with dropout off."""
+def _training_mse(
+    model: SpeedLSTM,
+    features: torch.Tensor,
+    targets: torch.Tensor,
+    *,
+    batch_size: int = 512,
+) -> float:
+    """Mean squared error in the scaled target space, with dropout off.
+
+    The mean is over every target element. Batches keep a long race from
+    building one activation for the whole partition.
+    """
 
     model.eval()
+    total = 0.0
+    count = 0
     with torch.no_grad():
-        loss = nn.functional.mse_loss(model(features), targets)
-    if not torch.isfinite(loss):
-        raise RuntimeError("training MSE is not finite")
-    return float(loss.item())
+        for start in range(0, features.shape[0], batch_size):
+            stop = start + batch_size
+            loss = nn.functional.mse_loss(
+                model(features[start:stop]),
+                targets[start:stop],
+                reduction="sum",
+            )
+            if not torch.isfinite(loss):
+                raise RuntimeError("training MSE is not finite")
+            total += float(loss.item())
+            count += int(targets[start:stop].numel())
+    if count < 1:
+        raise RuntimeError("training MSE has no target elements")
+    return total / count
 
 
 def _validation_mae_kmh(
@@ -210,14 +245,25 @@ def _validation_mae_kmh(
     features: torch.Tensor,
     targets_kmh: np.ndarray,
     target_scaler: SpeedScaler,
+    *,
+    batch_size: int = 512,
 ) -> float:
     """In-circuit validation MAE in km/h. This does not fit the scaler."""
 
     model.eval()
+    absolute_error = 0.0
+    count = 0
     with torch.no_grad():
-        scaled = model(features).detach().cpu().numpy()
-    predicted = target_scaler.inverse_transform(scaled)
-    mae = float(np.mean(np.abs(predicted - targets_kmh)))
+        for start in range(0, features.shape[0], batch_size):
+            stop = start + batch_size
+            scaled = model(features[start:stop]).detach().cpu().numpy()
+            predicted = target_scaler.inverse_transform(scaled)
+            error = np.abs(predicted - targets_kmh[start:stop])
+            absolute_error += float(error.sum())
+            count += int(error.size)
+    if count < 1:
+        raise RuntimeError("validation MAE has no target elements")
+    mae = absolute_error / count
     if not np.isfinite(mae):
         raise RuntimeError("validation MAE is not finite")
     return mae
@@ -261,6 +307,7 @@ def format_run_log(record: dict) -> str:
     lines = [
         f"data: {record['data']}",
         f"circuit: {record['circuit']}",
+        f"source: {record.get('source', '')}",
         f"variant: {record['variant']}",
         f"channels: {','.join(record['channels'])}",
         (
@@ -300,6 +347,16 @@ def format_run_log(record: dict) -> str:
             f"checkpoint_label: {record['label']}",
         ]
     )
+    if "test_seasons_loaded" in record:
+        lines.append(f"test_seasons_loaded: {str(record['test_seasons_loaded']).lower()}")
+    if "validation_persistence_mae_kmh" in record:
+        lines.append(
+            f"validation_persistence_mae_kmh: {record['validation_persistence_mae_kmh']:.8f}"
+        )
+    if "validation_linear_mae_kmh" in record:
+        lines.append(
+            f"validation_linear_mae_kmh: {record['validation_linear_mae_kmh']:.8f}"
+        )
     return "\n".join(lines)
 
 
@@ -319,6 +376,7 @@ def train_speed_model(
     circuit: str = "synthetic",
     synthetic: bool = True,
     smoke: bool = False,
+    record_extra: dict | None = None,
 ) -> TrainResult:
     """Fit scalers on the training rows, then train from scratch.
 
@@ -386,6 +444,10 @@ def train_speed_model(
         epoch_rows.append(
             {"epoch": epoch, "train_mse": train_mse, "val_mae_kmh": val_mae}
         )
+        print(
+            f"epoch {epoch} train_mse={train_mse:.8f} val_mae_kmh={val_mae:.8f}",
+            flush=True,
+        )
         if val_mae < best_mae:
             best_mae = val_mae
             best_epoch = epoch
@@ -445,6 +507,11 @@ def train_speed_model(
         record["data"] = "synthetic"
         record["label"] = "synthetic"
         record["source"] = "synthetic ramp"
+    if record_extra:
+        overlap = set(record_extra) & set(record)
+        if overlap:
+            raise ValueError(f"record_extra repeats {sorted(overlap)}")
+        record.update(record_extra)
     forecaster = Forecaster(
         model=model,
         input_scaler=input_scaler,
@@ -457,7 +524,7 @@ def train_speed_model(
         data=label,
     )
     save_checkpoint(checkpoint_path, forecaster, record)
-    if smoke:
+    if smoke or not synthetic:
         sidecar = checkpoint_path.with_suffix(".json")
         sidecar.write_text(json.dumps(_jsonable(record), indent=2) + "\n", encoding="utf-8")
     log = format_run_log(record)
@@ -536,32 +603,50 @@ def _smoke_checkpoint(variant: str) -> Path:
     return ROOT / "checkpoints" / f"smoke_synthetic_{variant}.pt"
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Train on windows from a synthetic lap table. ``--smoke`` is required."""
+def _git_state() -> dict:
+    """Commit and dirty flag for the run record. Empty when git is unavailable."""
 
-    parser = argparse.ArgumentParser(description="Train the stage A speed LSTM.")
-    parser.add_argument(
-        "--smoke",
-        action="store_true",
-        help=(
-            "Cap training at 2 epochs on windows from a synthetic lap table. "
-            "The configured maximum stays 50. Artifacts are labeled synthetic. "
-            "No FastF1 session is loaded."
-        ),
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        dirty = subprocess.check_output(
+            ["git", "status", "--porcelain"],
+            cwd=ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return {"git_commit": "", "git_dirty": True}
+    return {"git_commit": commit, "git_dirty": bool(dirty)}
+
+
+def _validation_baselines(inputs: np.ndarray, targets: np.ndarray) -> dict[str, float]:
+    """Persistence and linear-extrapolation MAE on the validation windows, in km/h."""
+
+    history = np.asarray(inputs[:, :, 0], dtype=np.float64)
+    actual = np.asarray(targets, dtype=np.float64)
+    persistence = persistence_forecast(history[:, -1], FORECAST_STEPS)
+    linear = linear_extrapolation_forecast(
+        history,
+        FORECAST_STEPS,
+        sample_rate_hz=SAMPLE_RATE_HZ,
+        lookback_seconds=1.0,
     )
-    parser.add_argument(
-        "--variant",
-        choices=(DRIVER_ONLY, TRAFFIC_AWARE),
-        default=DRIVER_ONLY,
-    )
-    parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--checkpoint", type=Path, default=None)
-    args = parser.parse_args(argv)
-    if not args.smoke:
-        parser.error(
-            "pass --smoke. This command trains on a synthetic lap table and "
-            "does not read a FastF1 session."
-        )
+    return {
+        "validation_persistence_mae_kmh": float(np.mean(np.abs(persistence - actual))),
+        "validation_linear_mae_kmh": float(np.mean(np.abs(linear - actual))),
+    }
+
+
+def _recorded_checkpoint(circuit: str, variant: str, seed: int) -> Path:
+    return ROOT / "checkpoints" / f"{circuit.lower()}_{variant}_seed{seed}.pt"
+
+
+def _run_smoke(args) -> int:
     checkpoint = args.checkpoint or _smoke_checkpoint(args.variant)
     built = build_windows(synthetic_smoke_laps(args.variant, seed=args.seed))
     train_index = np.array(
@@ -614,6 +699,151 @@ def main(argv: list[str] | None = None) -> int:
         + np.array2string(speeds, precision=4, separator=", ")
     )
     return 0
+
+
+def _run_recorded(args) -> int:
+    """Train on cached train seasons and score the validation season only."""
+
+    if args.variant != DRIVER_ONLY:
+        print(
+            "recorded training builds driver-only channels. "
+            "The car ahead is not loaded, so the traffic-aware model cannot be trained yet.",
+            file=sys.stderr,
+        )
+        return 2
+    train_years, val_years = training_seasons()
+    table, info = load_training_lap_table(args.circuit)
+    print(f"building windows from {len(table)} telemetry rows", flush=True)
+    built = build_windows(table)
+    if built.channels != channels_for_variant(args.variant):
+        print("window channels do not match the requested variant", file=sys.stderr)
+        return 1
+    train_weekends = {weekend_id(year, args.circuit) for year in train_years}
+    val_weekends = {weekend_id(year, args.circuit) for year in val_years}
+    train_index = []
+    val_index = []
+    for index, example in enumerate(built.example_ids):
+        if example.weekend in train_weekends:
+            train_index.append(index)
+        elif example.weekend in val_weekends:
+            val_index.append(index)
+        else:
+            print(
+                f"window weekend {example.weekend} is not a train or validation weekend",
+                file=sys.stderr,
+            )
+            return 1
+    train_index = np.asarray(train_index, dtype=int)
+    val_index = np.asarray(val_index, dtype=int)
+    print("window_source: FastF1")
+    print("fastf1_session_loaded: true")
+    print("test_seasons_loaded: false")
+    print(f"train_seasons: {' '.join(str(year) for year in train_years)}")
+    print(f"val_seasons: {' '.join(str(year) for year in val_years)}")
+    print(
+        "window_rejections: "
+        + " ".join(f"{name}={count}" for name, count in built.rejections.items())
+    )
+    print(f"window_train_rows: {train_index.size}")
+    print(f"window_val_rows: {val_index.size}")
+    print(f"window_channels: {','.join(built.channels)}")
+    if train_index.size < 1 or val_index.size < 1:
+        print("recorded window build produced an empty partition", file=sys.stderr)
+        return 1
+    train_inputs = built.inputs[train_index]
+    train_targets = built.targets[train_index]
+    val_inputs = built.inputs[val_index]
+    val_targets = built.targets[val_index]
+    baselines = _validation_baselines(val_inputs, val_targets)
+    checkpoint = args.checkpoint or _recorded_checkpoint(args.circuit, args.variant, args.seed)
+    result = train_speed_model(
+        train_inputs,
+        train_targets,
+        val_inputs,
+        val_targets,
+        variant=args.variant,
+        seed=args.seed,
+        max_epochs=args.max_epochs,
+        checkpoint_path=checkpoint,
+        circuit=args.circuit,
+        synthetic=False,
+        smoke=False,
+        record_extra={
+            "source": info["source"],
+            "train_seasons": info["train_seasons"],
+            "val_seasons": info["val_seasons"],
+            "test_seasons_loaded": info["test_seasons_loaded"],
+            "track_length_m": info["track_length_m"],
+            "lap_progress": info["lap_progress"],
+            "filters": info["filters"],
+            "skipped_drivers": info["skipped_drivers"],
+            **baselines,
+            **_git_state(),
+            "window_rejections": built.rejections,
+            "window_train_rows": int(train_index.size),
+            "window_val_rows": int(val_index.size),
+            "test_scored": False,
+        },
+    )
+    improvement = baselines["validation_persistence_mae_kmh"] - result.best_validation_mae_kmh
+    summary = dict(result.config)
+    summary["validation_improvement_vs_persistence_kmh"] = improvement
+    summary_path = (
+        ROOT / "results" / args.circuit.lower() / f"{args.variant}_seed{args.seed}_validation.json"
+    )
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(json.dumps(_jsonable(summary), indent=2) + "\n", encoding="utf-8")
+    sidecar = result.checkpoint_path.with_suffix(".json")
+    sidecar.write_text(json.dumps(_jsonable(summary), indent=2) + "\n", encoding="utf-8")
+    print(f"validation_improvement_vs_persistence_kmh: {improvement:.8f}")
+    print(f"summary: {summary_path.relative_to(ROOT)}")
+    print("test_scored: false")
+    reloaded = load_forecaster(result.checkpoint_path)
+    if reloaded.synthetic or reloaded.data != "recorded" or reloaded.circuit != args.circuit:
+        print("reloaded checkpoint is not the recorded circuit run", file=sys.stderr)
+        return 1
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Train on a synthetic lap table, or on cached train and validation races."""
+
+    parser = argparse.ArgumentParser(description="Train the stage A speed LSTM.")
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help=(
+            "Cap training at 2 epochs on windows from a synthetic lap table. "
+            "The configured maximum stays 50. Artifacts are labeled synthetic. "
+            "No FastF1 session is loaded."
+        ),
+    )
+    parser.add_argument(
+        "--circuit",
+        choices=CANONICAL_CIRCUITS,
+        help=(
+            "Train the driver-only model on this circuit's cached train seasons "
+            "and select the checkpoint with the validation season. "
+            "The test season is not loaded."
+        ),
+    )
+    parser.add_argument(
+        "--variant",
+        choices=(DRIVER_ONLY, TRAFFIC_AWARE),
+        default=DRIVER_ONLY,
+    )
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--max-epochs", type=int, default=DEFAULT_MAX_EPOCHS)
+    parser.add_argument("--checkpoint", type=Path, default=None)
+    args = parser.parse_args(argv)
+    if args.smoke and args.circuit:
+        parser.error("pass either --smoke or --circuit")
+    if args.smoke:
+        return _run_smoke(args)
+    if args.circuit:
+        return _run_recorded(args)
+    parser.error("pass --smoke or --circuit")
+    return 2
 
 
 if __name__ == "__main__":
