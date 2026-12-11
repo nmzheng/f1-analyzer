@@ -1,0 +1,160 @@
+{
+  "circuit": "Bahrain",
+  "source": "FastF1 race sessions, cached",
+  "train_seasons": [
+    2022,
+    2023
+  ],
+  "val_seasons": [
+    2024
+  ],
+  "test_seasons_loaded": false,
+  "seasons": {
+    "2022": {
+      "laps": 878,
+      "telemetry_rows": 326112,
+      "ahead_valid_row_fraction": 0.9448226376214307,
+      "ahead_valid_step_fraction_in_kept_windows": 0.9433404714679399,
+      "driver_only": {
+        "candidates": 77305,
+        "kept": 61430,
+        "rejected": {
+          "gap": 15875,
+          "pit": 0,
+          "traffic_identity": 0,
+          "missing": 0
+        },
+        "kept_fraction": 0.7946445896125736
+      },
+      "traffic_aware": {
+        "candidates": 77305,
+        "kept": 56971,
+        "rejected": {
+          "gap": 15875,
+          "pit": 0,
+          "traffic_identity": 4459,
+          "missing": 0
+        },
+        "kept_fraction": 0.7369639738697368
+      },
+      "split": "train",
+      "lap_filters": {
+        "laps_total": 1125,
+        "removed": {
+          "incomplete": 0,
+          "not_green": 167,
+          "pit_in_or_out": 80,
+          "wet": 0
+        },
+        "usable_laps": 878
+      },
+      "skipped_drivers": []
+    },
+    "2023": {
+      "laps": 889,
+      "telemetry_rows": 326110,
+      "ahead_valid_row_fraction": 0.9418447763024747,
+      "ahead_valid_step_fraction_in_kept_windows": 0.9426699560249964,
+      "driver_only": {
+        "candidates": 77360,
+        "kept": 49412,
+        "rejected": {
+          "gap": 27948,
+          "pit": 0,
+          "traffic_identity": 0,
+          "missing": 0
+        },
+        "kept_fraction": 0.6387280248190279
+      },
+      "traffic_aware": {
+        "candidates": 77360,
+        "kept": 47527,
+        "rejected": {
+          "gap": 27948,
+          "pit": 0,
+          "traffic_identity": 1885,
+          "missing": 0
+        },
+        "kept_fraction": 0.6143614270941055
+      },
+      "split": "train",
+      "lap_filters": {
+        "laps_total": 1056,
+        "removed": {
+          "incomplete": 0,
+          "not_green": 77,
+          "pit_in_or_out": 90,
+          "wet": 0
+        },
+        "usable_laps": 889
+      },
+      "skipped_drivers": []
+    },
+    "2024": {
+      "laps": 1006,
+      "telemetry_rows": 363065,
+      "ahead_valid_row_fraction": 0.9473042017269635,
+      "ahead_valid_step_fraction_in_kept_windows": 0.9479265499150226,
+      "driver_only": {
+        "candidates": 85879,
+        "kept": 69466,
+        "rejected": {
+          "gap": 16413,
+          "pit": 0,
+          "traffic_identity": 0,
+          "missing": 0
+        },
+        "kept_fraction": 0.8088822645815624
+      },
+      "traffic_aware": {
+        "candidates": 85879,
+        "kept": 67665,
+        "rejected": {
+          "gap": 16413,
+          "pit": 0,
+          "traffic_identity": 1801,
+          "missing": 0
+        },
+        "kept_fraction": 0.787910897891219
+      },
+      "split": "val",
+      "lap_filters": {
+        "laps_total": 1129,
+        "removed": {
+          "incomplete": 0,
+          "not_green": 42,
+          "pit_in_or_out": 81,
+          "wet": 0
+        },
+        "usable_laps": 1006
+      },
+      "skipped_drivers": []
+    }
+  },
+  "validation_baselines": {
+    "2024": {
+      "paired_windows": {
+        "n_windows": 67665,
+        "persistence_mae_kmh": 28.8837434419567,
+        "persistence_mae_kmh_0.5s": 13.854814157984187,
+        "persistence_mae_kmh_1s": 25.98541343382842,
+        "persistence_mae_kmh_2s": 49.078090593364365,
+        "linear_mae_kmh": 26.679632010640653,
+        "linear_mae_kmh_0.5s": 10.314372275179192,
+        "linear_mae_kmh_1s": 21.375272297347227,
+        "linear_mae_kmh_2s": 52.02898100938447
+      },
+      "driver_only_windows": {
+        "n_windows": 69466,
+        "persistence_mae_kmh": 28.853257348918895,
+        "persistence_mae_kmh_0.5s": 13.833083810785132,
+        "persistence_mae_kmh_1s": 25.95295540264302,
+        "persistence_mae_kmh_2s": 49.04085451875738,
+        "linear_mae_kmh": 26.625783116920505,
+        "linear_mae_kmh_0.5s": 10.292793596867531,
+        "linear_mae_kmh_1s": 21.33117784239772,
+        "linear_mae_kmh_2s": 51.93019318803443
+      }
+    }
+  }
+}

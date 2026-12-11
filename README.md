@@ -56,6 +56,33 @@ python -m src.f1_forecasting.train --circuit Silverstone   # 2022-2023 train, 20
 python -m src.evaluate                         # scoring / matrix export
 ```
 
+## Window checks (before training a circuit)
+
+```bash
+# Laps removed by each lap-level filter (from results/race_manifest.csv), real window
+# counts and window-level rejections for both variants, car-ahead coverage, validation baselines
+python -m src.f1_forecasting.window_audit --circuit Bahrain        # writes results/bahrain/window_audit.json
+# Rebuild every kept window (and, with --car-ahead, every car-ahead value) from raw readings; plot one lap
+python -m src.f1_forecasting.plot_windows --circuit Bahrain --season 2023 --car-ahead
+```
+
+Both load train and validation seasons only; the test season is refused.
+
+## Demo (historical replay)
+
+```bash
+# Precompute forecasts for one race from saved checkpoints (train/val seasons only for now)
+python -m src.f1_forecasting.replay --test-circuit Bahrain --season 2024 \
+    --driver-only checkpoints/monza_driver-only_seed0.pt \
+    --traffic-aware checkpoints/monza_traffic-aware_seed0.pt
+python -m src.f1_forecasting.replay --fixture      # labeled synthetic file, no FastF1 needed
+streamlit run app/streamlit_app.py
+```
+
+Replay files go to `results/demo/` (`*.npz` is git-ignored). A replay file is a superset of the `save_predictions` contract, so `python -m src.evaluate <replay.npz>` scores it. The matrix view reads every `results/*/error_matrix_long.csv` and refuses duplicate cells.
+
+Matrix rows do not record the split. Score a train or validation replay with `--out` pointing outside `results/` (for example `--out /tmp/val_check`), or its numbers will appear in the 4×4 view as if they were test cells. Only test-season replays belong in `results/` matrices.
+
 ## Tests
 
 ```bash
@@ -72,5 +99,8 @@ python -m pytest
 | `src/f1_forecasting/windows.py` | 4 Hz resampling and causal windows |
 | `src/f1_forecasting/model.py`, `train.py` | LSTM and training |
 | `src/f1_forecasting/evaluate.py`, `baselines.py` | metrics, baselines, 4×4 matrix |
+| `src/f1_forecasting/window_audit.py`, `plot_windows.py` | real window counts, alignment check and plots |
+| `src/f1_forecasting/replay.py` | precomputed demo forecasts and matrix loading |
+| `app/streamlit_app.py` | Streamlit demo: forecast replay and 4×4 view |
 | `configs/` | per-circuit settings (`monza.yaml`, `silverstone.yaml`, ...) |
 | `results/` | small tables and plots (manifests, metrics) |
