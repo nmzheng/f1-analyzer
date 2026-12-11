@@ -54,7 +54,10 @@ Races that fail get `status=error`. Re-running for a subset replaces only those 
 python -m src.f1_forecasting.train --smoke                 # synthetic smoke run, 2 epochs
 python -m src.f1_forecasting.train --circuit Silverstone   # 2022-2023 train, 2024 validation; 2025 is not loaded
 python -m src.evaluate                         # scoring / matrix export
+python -m src.f1_forecasting.demo              # local page at http://127.0.0.1:8765
 ```
+
+The demo shows the saved 2024 Silverstone scores and replays one lap from 2022, 2023, or 2024. It does not load 2025. The checkpoints under `checkpoints/` have to be present on this machine.
 
 ## Tests
 
@@ -72,5 +75,6 @@ python -m pytest
 | `src/f1_forecasting/windows.py` | 4 Hz resampling and causal windows |
 | `src/f1_forecasting/model.py`, `train.py` | LSTM and training |
 | `src/f1_forecasting/evaluate.py`, `baselines.py` | metrics, baselines, 4×4 matrix |
+| `src/f1_forecasting/demo.py` | local results page and lap replay |
 | `configs/` | per-circuit settings (`monza.yaml`, `silverstone.yaml`, ...) |
 | `results/` | small tables and plots (manifests, metrics) |
