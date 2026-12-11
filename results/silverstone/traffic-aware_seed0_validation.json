@@ -1,0 +1,176 @@
+{
+  "data": "recorded",
+  "label": "recorded",
+  "circuit": "Silverstone",
+  "variant": "traffic-aware",
+  "channels": [
+    "speed",
+    "throttle",
+    "brake",
+    "rpm",
+    "gear",
+    "lap_progress",
+    "distance_to_car_ahead",
+    "car_ahead_speed",
+    "relative_speed",
+    "car_ahead_throttle",
+    "car_ahead_brake",
+    "car_ahead_rpm",
+    "car_ahead_gear",
+    "car_ahead_valid"
+  ],
+  "window": {
+    "input_steps": 40,
+    "forecast_steps": 8,
+    "sample_rate_hz": 4
+  },
+  "seed": 0,
+  "epoch_count": 16,
+  "max_epochs": 50,
+  "smoke": false,
+  "epoch_limit": 50,
+  "learning_rate": 0.001,
+  "batch_size": 128,
+  "patience": 5,
+  "loss": "mse",
+  "optimizer": "adam",
+  "initialization": "from_scratch",
+  "early_stopping": "in_circuit_validation_mae",
+  "model_definition_version": "stage-a-speed-lstm-v1",
+  "hidden_size": 64,
+  "num_layers": 2,
+  "dropout": 0.1,
+  "parameter_count": 54280,
+  "traffic_parameter_count_difference": 2048,
+  "parameter_difference_note": "The traffic-aware model keeps every driver-only channel and adds 8 car-ahead channels. Those extra inputs change only the first LSTM layer's input-to-hidden matrix: 4 gates * hidden size 64 * 8 extra channels = 2048 parameters. The second layer, the biases, the recurrent weights, and the 8-speed head stay the same size. No extra channel is dropped.",
+  "train_mse_initial": 1.0030972455949432,
+  "train_mse_final": 0.005581355871213836,
+  "saved_epoch": 11,
+  "best_validation_mae_kmh": 4.006221786486411,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_mse": 0.01941718821584187,
+      "val_mae_kmh": 7.065289400891528
+    },
+    {
+      "epoch": 2,
+      "train_mse": 0.010184817258551426,
+      "val_mae_kmh": 5.475734615751648
+    },
+    {
+      "epoch": 3,
+      "train_mse": 0.007784184669120882,
+      "val_mae_kmh": 4.8616956867737695
+    },
+    {
+      "epoch": 4,
+      "train_mse": 0.007498151821367825,
+      "val_mae_kmh": 4.804956136953669
+    },
+    {
+      "epoch": 5,
+      "train_mse": 0.007914915791324145,
+      "val_mae_kmh": 4.547981199262622
+    },
+    {
+      "epoch": 6,
+      "train_mse": 0.0065294020524381815,
+      "val_mae_kmh": 4.601793129906499
+    },
+    {
+      "epoch": 7,
+      "train_mse": 0.006138034353459648,
+      "val_mae_kmh": 4.3329784230528325
+    },
+    {
+      "epoch": 8,
+      "train_mse": 0.006140142723659372,
+      "val_mae_kmh": 4.453841494389541
+    },
+    {
+      "epoch": 9,
+      "train_mse": 0.006024768755152358,
+      "val_mae_kmh": 4.327267714940855
+    },
+    {
+      "epoch": 10,
+      "train_mse": 0.006453525261523839,
+      "val_mae_kmh": 4.265609180586772
+    },
+    {
+      "epoch": 11,
+      "train_mse": 0.005581355871213836,
+      "val_mae_kmh": 4.006221786486411
+    },
+    {
+      "epoch": 12,
+      "train_mse": 0.0058068212213308506,
+      "val_mae_kmh": 4.496134665019232
+    },
+    {
+      "epoch": 13,
+      "train_mse": 0.005717769565514611,
+      "val_mae_kmh": 4.2453659055782325
+    },
+    {
+      "epoch": 14,
+      "train_mse": 0.005633727920094178,
+      "val_mae_kmh": 4.05005262085094
+    },
+    {
+      "epoch": 15,
+      "train_mse": 0.005423064691782946,
+      "val_mae_kmh": 4.107286042536903
+    },
+    {
+      "epoch": 16,
+      "train_mse": 0.005530314501146001,
+      "val_mae_kmh": 4.102331407768395
+    }
+  ],
+  "checkpoint": "checkpoints/silverstone_traffic-aware_seed0.pt",
+  "source": "FastF1",
+  "train_seasons": [
+    2022,
+    2023
+  ],
+  "val_seasons": [
+    2024
+  ],
+  "test_seasons_loaded": false,
+  "track_length_m": 5891.0,
+  "lap_progress": "distance integrated from the lap start with each sample's own speed, divided by the published circuit length in metres",
+  "filters": "complete lap, green flag, no pit entry or exit, dry",
+  "skipped_drivers": [],
+  "validation_persistence_mae_kmh": 21.710953172016048,
+  "validation_linear_mae_kmh": 20.919514794383147,
+  "driver_only_checkpoint": "checkpoints/silverstone_driver-only_seed0.pt",
+  "driver_only_retrained": false,
+  "driver_only_shared_window_validation_mae_kmh": 4.151287486001244,
+  "paired_comparison": "Both models are scored on the windows kept after the traffic rules. A window is dropped when the car ahead changes inside the 10 s input while ahead_valid is 1. The driver-only model was not retrained. It was trained on the larger driver-only window set, which had no traffic columns and did not apply that filter. Clear air stays in the kept set with ahead_valid 0 and the traffic channels set to 0.",
+  "driver_only_trained_window_rows": 93846,
+  "driver_only_original_validation_windows": 34048,
+  "driver_only_original_validation_mae_kmh": 4.24143339297817,
+  "validation_ahead_valid_step_fraction": 0.9417823783851554,
+  "train_ahead_valid_step_fraction": 0.9346272256869125,
+  "windows_dropped_for_car_ahead_change": 7478,
+  "traffic": "FastF1 calculate_driver_ahead on each single lap. Ahead speed, throttle, brake, rpm, and gear are that car's latest sample at or before the same time, at most 0.5 s old. A channel that cannot be aligned that way sets ahead_valid to 0. An unknown car ahead is ahead_valid 0 with a missing gap, not a gap of 0.",
+  "ahead_identity": "driver code",
+  "fastf1_version": "3.10.0",
+  "ahead_valid_fraction": 0.9368726991452473,
+  "git_commit": "d2a6f50b721ed80ef468fdd94c60fd7917355833",
+  "git_dirty": true,
+  "window_rejections": {
+    "gap": 33852,
+    "pit": 0,
+    "traffic_identity": 7478,
+    "missing": 0
+  },
+  "window_train_rows": 88512,
+  "window_val_rows": 31904,
+  "test_scored": false,
+  "validation_improvement_vs_persistence_kmh": 17.704731385529637,
+  "validation_improvement_vs_driver_only_kmh": 0.1450656995148325,
+  "traffic_helped": true
+}

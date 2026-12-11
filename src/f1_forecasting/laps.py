@@ -3,6 +3,12 @@
 Training loads the train and validation seasons only. The test season is
 refused here, so a training command cannot score it by accident.
 
+``traffic=True`` adds the car physically ahead. The identity and the gap
+come from FastF1's ``calculate_driver_ahead`` on that single lap, not from
+a multi-lap distance integration. The other car's speed, throttle, brake,
+rpm, and gear are then aligned causally. An unknown car ahead is stored
+with ``ahead_valid`` 0 and a missing gap, not a gap of 0.
+
 Lap progress is the distance driven since the start of that lap, divided
 by the published circuit length. Distance at a sample uses that sample's
 speed and the time since the previous sample (the first interval starts
@@ -16,6 +22,13 @@ import numpy as np
 import pandas as pd
 
 from src.f1_forecasting.manifest import SPLITS
+from src.f1_forecasting.traffic import (
+    MAX_AHEAD_AGE_SECONDS,
+    attach_car_ahead,
+    causal_lookup_index,
+    map_ahead_identity,
+)
+from src.f1_forecasting.windows import MAX_AGE_SECONDS
 
 # FIA Grand Prix circuit length in metres. This is the published layout
 # length, not a distance measured from a lap in this dataset.
@@ -134,11 +147,12 @@ def lap_rows(
     )
 
 
-def load_training_lap_table(circuit: str):
+def load_training_lap_table(circuit: str, *, traffic: bool = False):
     """Load train and validation races for ``circuit``. The test year stays unread.
 
     Returns ``(frame, info)``. ``info`` records the seasons actually loaded
-    and the published track length used for lap progress.
+    and the published track length used for lap progress. ``traffic=True``
+    adds the car-ahead columns. The test season is not loaded either way.
     """
 
     if circuit not in PUBLISHED_CIRCUIT_LENGTH_M:
@@ -146,18 +160,20 @@ def load_training_lap_table(circuit: str):
             f"no published circuit length is recorded for {circuit}. "
             "Refusing to divide by a distance taken from a lap."
         )
+    if MAX_AHEAD_AGE_SECONDS != MAX_AGE_SECONDS:
+        raise RuntimeError("car-ahead age cap does not match the window builder")
     train_years, val_years = training_seasons()
     frames = []
     skipped: list[str] = []
     for season in train_years + val_years:
         refuse_test_season(season)
         print(f"loading {circuit} {season} ({SPLITS[season]})", flush=True)
-        frame, season_skipped = load_race_lap_table(circuit, season)
+        frame, season_skipped = load_race_lap_table(circuit, season, traffic=traffic)
         skipped.extend(season_skipped)
-        print(
-            f"  rows={len(frame)} laps={frame.groupby(['driver', 'lap']).ngroups}",
-            flush=True,
-        )
+        message = f"  rows={len(frame)} laps={frame.groupby(['driver', 'lap']).ngroups}"
+        if traffic:
+            message += f" ahead_valid_fraction={float(frame['ahead_valid'].mean()):.4f}"
+        print(message, flush=True)
         frames.append(frame)
     if not frames:
         raise RuntimeError(f"no laps loaded for {circuit}")
@@ -176,10 +192,28 @@ def load_training_lap_table(circuit: str):
         "skipped_drivers": skipped,
         "source": "FastF1",
     }
+    if traffic:
+        import fastf1
+
+        info["fastf1_version"] = fastf1.__version__
+        info["traffic"] = (
+            "FastF1 calculate_driver_ahead on each single lap. Ahead speed, "
+            "throttle, brake, rpm, and gear are that car's latest sample at "
+            f"or before the same time, at most {MAX_AGE_SECONDS} s old. "
+            "A channel that cannot be aligned that way sets ahead_valid to 0. "
+            "An unknown car ahead is ahead_valid 0 with a missing gap, not a gap of 0."
+        )
+        info["ahead_identity"] = "driver code"
+        info["ahead_valid_fraction"] = float(table["ahead_valid"].mean())
     return table, info
 
 
-def load_race_lap_table(circuit: str, season: int) -> tuple[pd.DataFrame, list[str]]:
+def load_race_lap_table(
+    circuit: str,
+    season: int,
+    *,
+    traffic: bool = False,
+) -> tuple[pd.DataFrame, list[str]]:
     """Usable laps for one race. Raises when ``season`` is the test split."""
 
     refuse_test_season(season)
@@ -199,6 +233,10 @@ def load_race_lap_table(circuit: str, season: int) -> tuple[pd.DataFrame, list[s
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     fastf1.Cache.configure(cache_dir=str(CACHE_DIR))
+    # Recorded traffic uses the cache already on disk. Offline mode keeps a
+    # training run from requesting another season, including the test year.
+    if traffic:
+        fastf1.Cache.offline_mode(True)
     fastf1.set_log_level("WARNING")
 
     event = _find_event(season, **CIRCUIT_EVENTS[circuit])
@@ -214,6 +252,8 @@ def load_race_lap_table(circuit: str, season: int) -> tuple[pd.DataFrame, list[s
     weekend = weekend_id(season, circuit)
     filters = lap_filters(session.laps, session.weather_data)
     usable = session.laps.loc[filters["dry"].to_numpy()]
+    number_to_code = _driver_code_map(session.laps) if traffic else None
+    ahead_cars = _session_ahead_cars(session, number_to_code) if traffic else None
     frames: list[pd.DataFrame] = []
     skipped: list[str] = []
     for driver_number, laps in usable.groupby("DriverNumber", sort=False):
@@ -222,6 +262,8 @@ def load_race_lap_table(circuit: str, season: int) -> tuple[pd.DataFrame, list[s
         if car is None or len(car) == 0:
             skipped.append(f"{season}:{driver}")
             continue
+        if traffic:
+            print(f"  car ahead {driver} laps={len(laps)}", flush=True)
         frames.extend(
             _driver_laps(
                 car,
@@ -230,6 +272,8 @@ def load_race_lap_table(circuit: str, season: int) -> tuple[pd.DataFrame, list[s
                 session_name=SESSION,
                 driver=driver,
                 track_length_m=length,
+                ahead_cars=ahead_cars,
+                number_to_code=number_to_code,
             )
         )
     if not frames:
@@ -245,6 +289,8 @@ def _driver_laps(
     session_name: str,
     driver: str,
     track_length_m: float,
+    ahead_cars: dict[str, pd.DataFrame] | None = None,
+    number_to_code: dict[str, str] | None = None,
 ) -> list[pd.DataFrame]:
     time_s = _session_seconds(car["SessionTime"])
     frames = []
@@ -259,18 +305,119 @@ def _driver_laps(
         sliced = car.iloc[positions]
         if len(sliced) == 0:
             continue
-        frames.append(
-            lap_rows(
-                sliced,
-                weekend=weekend,
-                session=session_name,
-                driver=driver,
-                lap=int(lap.LapNumber),
-                lap_start_s=start,
-                track_length_m=track_length_m,
-            )
+        frame = lap_rows(
+            sliced,
+            weekend=weekend,
+            session=session_name,
+            driver=driver,
+            lap=int(lap.LapNumber),
+            lap_start_s=start,
+            track_length_m=track_length_m,
         )
+        if ahead_cars is not None:
+            # The masked rows are this lap only. calculate_driver_ahead then
+            # integrates distance on that single lap, not across the session.
+            # t_start and t_end are the first and last rows, so keep time order.
+            if hasattr(sliced, "calculate_driver_ahead"):
+                order = np.argsort(_session_seconds(sliced["SessionTime"]), kind="mergesort")
+                telemetry = sliced.iloc[order]
+            else:
+                telemetry = car.slice_by_time(lap.LapStartTime, lap.Time)
+            frame = _with_car_ahead(
+                frame,
+                telemetry,
+                ahead_cars=ahead_cars,
+                number_to_code=number_to_code or {},
+                ego_driver=driver,
+            )
+        frames.append(frame)
     return frames
+
+
+def _with_car_ahead(
+    frame: pd.DataFrame,
+    telemetry,
+    *,
+    ahead_cars: dict[str, pd.DataFrame],
+    number_to_code: dict[str, str],
+    ego_driver: str,
+) -> pd.DataFrame:
+    """Attach one lap's car ahead. Channels that are not causal stay invalid."""
+
+    n_rows = len(frame)
+    unknown_id = np.array([None] * n_rows, dtype=object)
+    unknown_gap = np.full(n_rows, np.nan, dtype=np.float64)
+    if not hasattr(telemetry, "calculate_driver_ahead"):
+        raise RuntimeError(
+            f"{ego_driver} lap telemetry cannot calculate the car ahead"
+        )
+    ahead, distance, reference = telemetry.calculate_driver_ahead(return_reference=True)
+    if reference is None or len(reference) == 0 or len(ahead) != len(reference):
+        raise RuntimeError(
+            f"{ego_driver} lap {int(frame['lap'].iloc[0])} driver-ahead result "
+            "is not aligned to that lap's telemetry"
+        )
+    if len(distance) != len(reference):
+        raise RuntimeError(
+            f"{ego_driver} lap {int(frame['lap'].iloc[0])} distance-to-ahead "
+            "is not aligned to that lap's telemetry"
+        )
+    ref_time = _session_seconds(reference["SessionTime"])
+    order = np.argsort(ref_time, kind="mergesort")
+    ref_time = ref_time[order]
+    ahead = np.asarray(ahead)[order]
+    distance = np.asarray(distance, dtype=np.float64)[order]
+    position = causal_lookup_index(ref_time, frame["time"].to_numpy(), MAX_AGE_SECONDS)
+    identities = unknown_id.copy()
+    gaps = unknown_gap.copy()
+    for index, sample_at in enumerate(position):
+        if sample_at < 0:
+            continue
+        identity = map_ahead_identity(ahead[sample_at], number_to_code, ego_driver)
+        gap = float(distance[sample_at])
+        if identity is None or not np.isfinite(gap):
+            continue
+        identities[index] = identity
+        gaps[index] = gap
+    return attach_car_ahead(
+        frame,
+        ahead_cars,
+        ahead_id=identities,
+        gap_m=gaps,
+        max_age_seconds=MAX_AGE_SECONDS,
+    )
+
+
+def _driver_code_map(laps: pd.DataFrame) -> dict[str, str]:
+    mapping: dict[str, str] = {}
+    for number, code in zip(laps["DriverNumber"], laps["Driver"]):
+        key = map_ahead_identity(number, {}, None)
+        if key is None:
+            continue
+        mapping[key] = str(code)
+    return mapping
+
+
+def _session_ahead_cars(session, number_to_code: dict[str, str]) -> dict[str, pd.DataFrame]:
+    """Every car's channels, keyed by driver code, for causal lookups."""
+
+    cars: dict[str, pd.DataFrame] = {}
+    for number, code in number_to_code.items():
+        car = _car_data(session, number)
+        if car is None or len(car) == 0:
+            continue
+        time_s = _session_seconds(car["SessionTime"])
+        cars[code] = pd.DataFrame(
+            {
+                "time": time_s,
+                "speed": _numeric(car["Speed"]),
+                "throttle": _numeric(car["Throttle"]),
+                "brake": _brake_flag(car["Brake"].to_numpy()),
+                "rpm": _numeric(car["RPM"]),
+                "gear": _numeric(car["nGear"]),
+            }
+        )
+    return cars
 
 
 def _car_data(session, driver_number):
