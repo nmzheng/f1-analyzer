@@ -51,7 +51,8 @@ Races that fail get `status=error`. Re-running for a subset replaces only those 
 ## Training and evaluation
 
 ```bash
-python -m src.f1_forecasting.train --smoke    # synthetic smoke run, 2 epochs
+python -m src.f1_forecasting.train --smoke                 # synthetic smoke run, 2 epochs
+python -m src.f1_forecasting.train --circuit Silverstone   # 2022-2023 train, 2024 validation; 2025 is not loaded
 python -m src.evaluate                         # scoring / matrix export
 ```
 
