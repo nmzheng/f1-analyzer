@@ -34,6 +34,7 @@ from src.f1_forecasting.windows import MAX_AGE_SECONDS
 # length, not a distance measured from a lap in this dataset.
 PUBLISHED_CIRCUIT_LENGTH_M: dict[str, float] = {
     "Silverstone": 5891.0,
+    "Bahrain": 5412.0,
 }
 
 

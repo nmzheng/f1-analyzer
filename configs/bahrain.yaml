@@ -1,0 +1,70 @@
+# Bahrain specialist (member 4).
+# Pilot settings from the project spec. Unvalidated: inspect real
+# timestamp spacing and the data audit before treating any number as final.
+# Weekend ids are not listed here. They belong in the shared manifest
+# after the availability audit. This file does not claim that any
+# session was downloaded or that a model was trained.
+
+circuit: Bahrain
+fastf1_event: Bahrain Grand Prix
+member: 4
+
+# Driver-only inputs. Track location and race position are not the same
+# thing; lap_progress is the shared track-progress channel. How that
+# progress is calculated is a preprocessing decision and is not fixed here.
+driver_only_channels:
+  - speed
+  - throttle
+  - brake
+  - rpm
+  - gear
+  - lap_progress
+
+# Extra inputs for the traffic-aware model. car_ahead_valid is false when
+# the car physically ahead is unknown. Do not encode that as a real
+# zero distance.
+traffic_aware_channels:
+  - distance_to_car_ahead
+  - car_ahead_speed
+  - relative_speed
+  - car_ahead_throttle
+  - car_ahead_brake
+  - car_ahead_rpm
+  - car_ahead_gear
+  - car_ahead_valid
+
+# Stage A predicts the future speed sequence.
+# Stage B also predicts throttle, rpm, brake, and gear.
+stage_a_target: speed
+stage_b_targets:
+  - speed
+  - throttle
+  - rpm
+  - brake
+  - gear
+
+# Unvalidated pilot settings shared across circuits.
+sample_rate_hz: 4
+input_seconds: 10
+input_steps: 40
+primary_forecast_seconds: 2
+forecast_steps: 8
+secondary_forecast_seconds: 5
+stride_seconds: 1
+baseline_lookback_seconds: 1
+
+model:
+  type: lstm
+  layers: 2
+  hidden_size: 64
+  dropout: 0.1
+  initialization: from_scratch
+optimizer:
+  name: adam
+  learning_rate: 0.001
+batch_size: 128
+max_epochs: 50
+early_stopping_patience: 5
+early_stopping_on: validation_only
+seed: 0
+settings_status: unvalidated_pilot
