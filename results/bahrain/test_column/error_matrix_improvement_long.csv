@@ -1,0 +1,13 @@
+driver_only_run_id,traffic_aware_run_id,training_circuit,test_circuit,seed,horizon,driver_only_mae,traffic_aware_mae,improvement_mae,n_weekends
+monza_on_bahrain_2025_seed0,monza_on_bahrain_2025_seed0,Monza,Bahrain,0,full,23.55983627,20.6670508,2.892785476,1
+monza_on_bahrain_2025_seed0,monza_on_bahrain_2025_seed0,Monza,Bahrain,0,0.5s,12.48203616,10.78860179,1.693434366,1
+monza_on_bahrain_2025_seed0,monza_on_bahrain_2025_seed0,Monza,Bahrain,0,1s,20.58887083,18.44117763,2.147693204,1
+monza_on_bahrain_2025_seed0,monza_on_bahrain_2025_seed0,Monza,Bahrain,0,2s,38.27516769,34.20027298,4.074894706,1
+monza_on_bahrain_2025_seed1,monza_on_bahrain_2025_seed1,Monza,Bahrain,1,full,25.26739713,21.01437116,4.253025971,1
+monza_on_bahrain_2025_seed1,monza_on_bahrain_2025_seed1,Monza,Bahrain,1,0.5s,14.99982121,12.07950987,2.920311341,1
+monza_on_bahrain_2025_seed1,monza_on_bahrain_2025_seed1,Monza,Bahrain,1,1s,22.93625475,18.41568838,4.520566367,1
+monza_on_bahrain_2025_seed1,monza_on_bahrain_2025_seed1,Monza,Bahrain,1,2s,39.52698286,33.56655612,5.960426741,1
+monza_on_bahrain_2025_seed2,monza_on_bahrain_2025_seed2,Monza,Bahrain,2,full,22.15997916,19.40988291,2.750096251,1
+monza_on_bahrain_2025_seed2,monza_on_bahrain_2025_seed2,Monza,Bahrain,2,0.5s,12.77489621,10.78424383,1.990652382,1
+monza_on_bahrain_2025_seed2,monza_on_bahrain_2025_seed2,Monza,Bahrain,2,1s,20.01799878,17.02388042,2.994118359,1
+monza_on_bahrain_2025_seed2,monza_on_bahrain_2025_seed2,Monza,Bahrain,2,2s,35.1853689,31.52461584,3.660753058,1

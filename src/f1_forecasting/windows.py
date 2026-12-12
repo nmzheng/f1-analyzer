@@ -417,7 +417,7 @@ def _append_lap_windows(
         ]
     )
     traffic = _traffic_block(columns, order) if "gap_m" in columns else None
-    ahead_id = columns["ahead_id"][order] if traffic is not None else None
+    ahead_code = _identity_codes(columns["ahead_id"][order], traffic[:, -1]) if traffic is not None else None
     in_pit = columns["in_pit"][order]
     n_grid = len(grid)
     last_cutoff = n_grid - 1 - forecast_steps
@@ -436,7 +436,7 @@ def _append_lap_windows(
             continue
         input_rows = rows[:input_steps]
         target_rows = rows[input_steps:]
-        if traffic is not None and _identity_changes(ahead_id[input_rows], traffic[input_rows, -1]):
+        if ahead_code is not None and _codes_change(ahead_code[input_rows]):
             rejections["traffic_identity"] += 1
             continue
         window = _compose_window(driver[input_rows], None if traffic is None else traffic[input_rows])
@@ -516,6 +516,30 @@ def _identity_changes(ahead_id: np.ndarray, ahead_valid: np.ndarray) -> bool:
         if len(seen) > 1:
             return True
     return False
+
+
+def _identity_codes(ahead_id: np.ndarray, ahead_valid: np.ndarray) -> np.ndarray:
+    """One integer per row: the car-ahead identity, or -1 where it is not a real identity.
+
+    Same rules as :func:`_identity_changes`, applied once per row instead
+    of once per row per window.
+    """
+
+    codes: dict[str, int] = {}
+    out = np.full(len(ahead_id), -1, dtype=np.int64)
+    for index, (identity, flag) in enumerate(zip(ahead_id, ahead_valid)):
+        if _is_on(flag):
+            token = _identity_token(identity)
+            if token is not None:
+                out[index] = codes.setdefault(token, len(codes))
+    return out
+
+
+def _codes_change(codes: np.ndarray) -> bool:
+    """True when the codes name more than one real identity (``-1`` is ignored)."""
+
+    real = codes[codes >= 0]
+    return bool(real.size) and bool(np.any(real != real[0]))
 
 
 def _compose_window(driver: np.ndarray, traffic: np.ndarray | None) -> np.ndarray:

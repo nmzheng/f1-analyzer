@@ -416,3 +416,15 @@ def test_smoke_lap_table_builds_model_windows():
     assert traffic.targets.shape == (87, 8)
     assert traffic.channels == TRAFFIC_AWARE_CHANNELS
     assert traffic.rejections == _NO_REJECTIONS
+
+
+def test_identity_codes_agree_with_identity_changes():
+    from src.f1_forecasting.windows import _codes_change, _identity_changes, _identity_codes
+
+    ids = np.array(["VER", "VER", None, "HAM", 1, 1.0, "1", float("nan"), "", "LEC"], dtype=object)
+    flags = np.array([1, 1, 1, 1, 1, 1, 1, 1, 1, 0], dtype=float)
+    codes = _identity_codes(ids, flags)
+    rng = np.random.default_rng(0)
+    for _ in range(500):
+        rows = rng.integers(0, len(ids), size=rng.integers(1, 6))
+        assert _codes_change(codes[rows]) == _identity_changes(ids[rows], flags[rows])

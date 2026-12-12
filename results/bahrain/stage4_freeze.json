@@ -1,0 +1,733 @@
+{
+  "schema": "stage4-freeze-v1",
+  "created_utc": "2026-12-12T08:21:54+00:00",
+  "owner_circuit": "Bahrain",
+  "test_season": 2025,
+  "test_weekends": {
+    "Monza": "2025_monza",
+    "Monaco": "2025_monaco",
+    "Silverstone": "2025_silverstone",
+    "Bahrain": "2025_bahrain"
+  },
+  "test_data_read_before_freeze": true,
+  "jobs": [
+    {
+      "role": "row",
+      "training_circuit": "Bahrain",
+      "seed": 0,
+      "test_circuits": [
+        "Monza",
+        "Monaco",
+        "Silverstone",
+        "Bahrain"
+      ],
+      "output_dir": "results/bahrain/test",
+      "checkpoints": {
+        "driver-only": {
+          "path": "checkpoints/bahrain_driver-only_seed0.pt",
+          "sha256": "bc0f4aaac28e17a0bed8c76ab3864911f89a383c05aa5e235faeefac77d72a4e",
+          "best_validation_mae_kmh": 3.974482941893609
+        },
+        "traffic-aware": {
+          "path": "checkpoints/bahrain_traffic-aware_seed0.pt",
+          "sha256": "d460c4c0d4756459e76f649a500b871bf96b60ee1f545394456e9ba478fefdfc",
+          "best_validation_mae_kmh": 4.277743029412902
+        }
+      }
+    },
+    {
+      "role": "column",
+      "training_circuit": "Monza",
+      "seed": 0,
+      "test_circuits": [
+        "Bahrain"
+      ],
+      "output_dir": "results/bahrain/test_column",
+      "checkpoints": {
+        "driver-only": {
+          "path": "checkpoints/monza_driver-only_seed0.pt",
+          "sha256": "9bbc3b9c8375217b16b9fd50b5507fffab65e89271e15d80a690b364086b8885",
+          "best_validation_mae_kmh": 5.051111524099365
+        },
+        "traffic-aware": {
+          "path": "checkpoints/monza_traffic-aware_seed0.pt",
+          "sha256": "0743add45d6e3d12ae759120cba14696fe11410b661bea468b95433560767c37",
+          "best_validation_mae_kmh": 4.445478686594396
+        }
+      }
+    },
+    {
+      "role": "column",
+      "training_circuit": "Monza",
+      "seed": 1,
+      "test_circuits": [
+        "Bahrain"
+      ],
+      "output_dir": "results/bahrain/test_column",
+      "checkpoints": {
+        "driver-only": {
+          "path": "checkpoints/monza_driver-only_seed1.pt",
+          "sha256": "f67f8fa329b0e752e0d198530f1ac25cac891e6a92bf5ede323aeda993164bd4",
+          "best_validation_mae_kmh": 4.9353655235852125
+        },
+        "traffic-aware": {
+          "path": "checkpoints/monza_traffic-aware_seed1.pt",
+          "sha256": "effa6d91f49f7899ed377a5b3d4fddc067bf3394c8d26f141ea25b6678bc7c3d",
+          "best_validation_mae_kmh": 4.559746524590753
+        }
+      }
+    },
+    {
+      "role": "column",
+      "training_circuit": "Monza",
+      "seed": 2,
+      "test_circuits": [
+        "Bahrain"
+      ],
+      "output_dir": "results/bahrain/test_column",
+      "checkpoints": {
+        "driver-only": {
+          "path": "checkpoints/monza_driver-only_seed2.pt",
+          "sha256": "3a7fbd731b6fb98b016a18c7e123344ee9e1faada572f9d0981d9e7a08f34e68",
+          "best_validation_mae_kmh": 5.083058320775004
+        },
+        "traffic-aware": {
+          "path": "checkpoints/monza_traffic-aware_seed2.pt",
+          "sha256": "2e826aa25ab32eee19197d0454ae11d9ae2594aa23f59d5afbd226558e81c1fc",
+          "best_validation_mae_kmh": 4.410151061393775
+        }
+      }
+    }
+  ],
+  "settings": {
+    "model_definition_version": "stage-a-speed-lstm-v1",
+    "sample_rate_hz": 4,
+    "forecast_steps": 8,
+    "stride_seconds": 1.0,
+    "max_reading_age_seconds": 0.5,
+    "baseline_lookback_seconds": 1.0,
+    "traffic_group_gaps_s": [
+      1.0,
+      2.0
+    ],
+    "profile_bin_m": 10.0,
+    "references": [
+      "persistence",
+      "linear",
+      "track_profile",
+      "track_profile_offset"
+    ]
+  },
+  "source_sha256": {
+    "configs/bahrain.yaml": "06ce71da8a6e1b14fbde22e39f84040661eee6bc2ea24d05f3d91fb30c967d82",
+    "configs/monza.yaml": "e5a0339dd94cd1986fa7a65164f28e2c6c5af41626a2a70078ec2b595b232380",
+    "configs/silverstone.yaml": "f54546637af47d696708dd4dc0e743d63a41f40eaf816ea74db03cc2cee19d09",
+    "requirements.txt": "7aa34a400d489900a63fb95aeb0b0da4d669dc73e33395c3c888ba0b02cfc49f",
+    "src/__init__.py": "b71cb29239046a21a3fc8b313b4db28a204debdd438cc65f308738a57ce3501b",
+    "src/evaluate.py": "63e06f09559a8b97d0ca4d4dfe1082afd3909515f1c8c2ae5fa37a8f650c7fd1",
+    "src/f1_forecasting/__init__.py": "422dd9e8487965e3557e8eb5c50aae32a4719b99a8e56e83afc7361a50c3a1e3",
+    "src/f1_forecasting/baselines.py": "5c9eb88f60e1929fb3b51dc1a0cd4539d74df688a2121028df7b626ed16814c4",
+    "src/f1_forecasting/download.py": "69f316b1c22c6d55d3d3b8c06523e44d051386b6b63b3ce5286ebc0f8412c770",
+    "src/f1_forecasting/evaluate.py": "7f5c254ae9410c52256087fd995623b5008f72cfce878d7c7e7c9d98cde093c1",
+    "src/f1_forecasting/failure_analysis.py": "70410170ac3de0a6d556b652f7140a865740a910ed519e92106ab433d14f386c",
+    "src/f1_forecasting/final_evaluate.py": "53dd10bf2c79ee325d9d0f317f40afc56592ccfac1b116070dca02046623623e",
+    "src/f1_forecasting/laps.py": "7cae6c14db25d1718626dd1ebe113445a9f3bf6fc5eec888539fa32c1e913edc",
+    "src/f1_forecasting/manifest.py": "da1d5f8bef972186a8d3129785684fec776c6641505d66ef8a080b71794ded97",
+    "src/f1_forecasting/model.py": "05fd19ad65f491ba219b97cb74d99c673c0e56bbb88ff7ba63cf6e0ba93720ab",
+    "src/f1_forecasting/plot_circuit.py": "6f12187919fb3ab515c0632ba75818d4c077e441b38b17bc03646dc2bf9ccfd8",
+    "src/f1_forecasting/plot_learning_curves.py": "7574d8859a6e0d81053bc3c778e69dc8fb84d0ce5fb050cdeaf8b0e3360eee40",
+    "src/f1_forecasting/plot_windows.py": "7dc0c55a94a1d15bbe257cb00875588d784f31f8e41a3610881e15779157d883",
+    "src/f1_forecasting/replay.py": "78cccb9a220b346f80124c04f20c8a7ce63d9abc8e13c3845d47757a855ee39f",
+    "src/f1_forecasting/traffic.py": "1ba98827a6d94d3ae0741c2ac2aa074b68dd6a67647ea07765cc106c484e1f4d",
+    "src/f1_forecasting/train.py": "7028dd313a5fc691a6611be708f50e9a00fa403a700a0f53fe51727e43496e28",
+    "src/f1_forecasting/window_audit.py": "8cb268762d0cd8e787c01644c859473ce17c156f7c511f0ee496673159f2719d",
+    "src/f1_forecasting/windows.py": "6dcd706f77fca5d3b7a41615f04245aac2c7a8a7a13ff6dc435c0d3517a047d6"
+  },
+  "amendments": [
+    {
+      "replaced_freeze_created_utc": "2026-12-12T06:01:13+00:00",
+      "replaced_freeze_sha256": "eeefee740e513358cd51dd9a3611c03d88a1b7d0b06def0a99ea1b980c7af08b",
+      "reason": "Post-test additions requested after review: driver-only scored on its own windows, track-profile baselines from each test circuit's 2022-2023 races, skill scores. Same checkpoints, windows, settings and metrics for the original outputs; the 2025 results had already been read.",
+      "test_results_existed_when_replaced": true,
+      "replaced_jobs": [
+        {
+          "role": "row",
+          "training_circuit": "Bahrain",
+          "seed": 0,
+          "test_circuits": [
+            "Monza",
+            "Monaco",
+            "Silverstone",
+            "Bahrain"
+          ],
+          "output_dir": "results/bahrain/test",
+          "checkpoints": {
+            "driver-only": {
+              "path": "checkpoints/bahrain_driver-only_seed0.pt",
+              "sha256": "bc0f4aaac28e17a0bed8c76ab3864911f89a383c05aa5e235faeefac77d72a4e",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 3.974482941893609,
+              "saved_epoch": 23,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "e89009766214623c02fa3f2f5455f88debf50b51"
+            },
+            "traffic-aware": {
+              "path": "checkpoints/bahrain_traffic-aware_seed0.pt",
+              "sha256": "d460c4c0d4756459e76f649a500b871bf96b60ee1f545394456e9ba478fefdfc",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress",
+                "distance_to_car_ahead",
+                "car_ahead_speed",
+                "relative_speed",
+                "car_ahead_throttle",
+                "car_ahead_brake",
+                "car_ahead_rpm",
+                "car_ahead_gear",
+                "car_ahead_valid"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.277743029412902,
+              "saved_epoch": 8,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "e89009766214623c02fa3f2f5455f88debf50b51"
+            }
+          }
+        },
+        {
+          "role": "column",
+          "training_circuit": "Monza",
+          "seed": 0,
+          "test_circuits": [
+            "Bahrain"
+          ],
+          "output_dir": "results/bahrain/test_column",
+          "checkpoints": {
+            "driver-only": {
+              "path": "checkpoints/monza_driver-only_seed0.pt",
+              "sha256": "9bbc3b9c8375217b16b9fd50b5507fffab65e89271e15d80a690b364086b8885",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 5.051111524099365,
+              "saved_epoch": 7,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "e0820f9fd1d684c09e722b3a0d7926a718fb73bc"
+            },
+            "traffic-aware": {
+              "path": "checkpoints/monza_traffic-aware_seed0.pt",
+              "sha256": "0743add45d6e3d12ae759120cba14696fe11410b661bea468b95433560767c37",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress",
+                "distance_to_car_ahead",
+                "car_ahead_speed",
+                "relative_speed",
+                "car_ahead_throttle",
+                "car_ahead_brake",
+                "car_ahead_rpm",
+                "car_ahead_gear",
+                "car_ahead_valid"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.445478686594396,
+              "saved_epoch": 21,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "e0820f9fd1d684c09e722b3a0d7926a718fb73bc"
+            }
+          }
+        },
+        {
+          "role": "column",
+          "training_circuit": "Monza",
+          "seed": 1,
+          "test_circuits": [
+            "Bahrain"
+          ],
+          "output_dir": "results/bahrain/test_column",
+          "checkpoints": {
+            "driver-only": {
+              "path": "checkpoints/monza_driver-only_seed1.pt",
+              "sha256": "f67f8fa329b0e752e0d198530f1ac25cac891e6a92bf5ede323aeda993164bd4",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.9353655235852125,
+              "saved_epoch": 5,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "55ee6a9b65df4de94222c9e98f34ecb6499245ff"
+            },
+            "traffic-aware": {
+              "path": "checkpoints/monza_traffic-aware_seed1.pt",
+              "sha256": "effa6d91f49f7899ed377a5b3d4fddc067bf3394c8d26f141ea25b6678bc7c3d",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress",
+                "distance_to_car_ahead",
+                "car_ahead_speed",
+                "relative_speed",
+                "car_ahead_throttle",
+                "car_ahead_brake",
+                "car_ahead_rpm",
+                "car_ahead_gear",
+                "car_ahead_valid"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.559746524590753,
+              "saved_epoch": 9,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "55ee6a9b65df4de94222c9e98f34ecb6499245ff"
+            }
+          }
+        },
+        {
+          "role": "column",
+          "training_circuit": "Monza",
+          "seed": 2,
+          "test_circuits": [
+            "Bahrain"
+          ],
+          "output_dir": "results/bahrain/test_column",
+          "checkpoints": {
+            "driver-only": {
+              "path": "checkpoints/monza_driver-only_seed2.pt",
+              "sha256": "3a7fbd731b6fb98b016a18c7e123344ee9e1faada572f9d0981d9e7a08f34e68",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 5.083058320775004,
+              "saved_epoch": 6,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "55ee6a9b65df4de94222c9e98f34ecb6499245ff"
+            },
+            "traffic-aware": {
+              "path": "checkpoints/monza_traffic-aware_seed2.pt",
+              "sha256": "2e826aa25ab32eee19197d0454ae11d9ae2594aa23f59d5afbd226558e81c1fc",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress",
+                "distance_to_car_ahead",
+                "car_ahead_speed",
+                "relative_speed",
+                "car_ahead_throttle",
+                "car_ahead_brake",
+                "car_ahead_rpm",
+                "car_ahead_gear",
+                "car_ahead_valid"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.410151061393775,
+              "saved_epoch": 18,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "55ee6a9b65df4de94222c9e98f34ecb6499245ff"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "replaced_freeze_created_utc": "2026-12-12T07:11:38+00:00",
+      "replaced_freeze_sha256": "585c62f0e06331842512d64740cd64f6ded8fb6323da0204c030b5f46369f2fc",
+      "reason": "CLI message only: say when a freeze is amended after test results existed.",
+      "test_results_existed_when_replaced": true,
+      "replaced_jobs": [
+        {
+          "role": "row",
+          "training_circuit": "Bahrain",
+          "seed": 0,
+          "test_circuits": [
+            "Monza",
+            "Monaco",
+            "Silverstone",
+            "Bahrain"
+          ],
+          "output_dir": "results/bahrain/test",
+          "checkpoints": {
+            "driver-only": {
+              "path": "checkpoints/bahrain_driver-only_seed0.pt",
+              "sha256": "bc0f4aaac28e17a0bed8c76ab3864911f89a383c05aa5e235faeefac77d72a4e",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 3.974482941893609,
+              "saved_epoch": 23,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "e89009766214623c02fa3f2f5455f88debf50b51"
+            },
+            "traffic-aware": {
+              "path": "checkpoints/bahrain_traffic-aware_seed0.pt",
+              "sha256": "d460c4c0d4756459e76f649a500b871bf96b60ee1f545394456e9ba478fefdfc",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress",
+                "distance_to_car_ahead",
+                "car_ahead_speed",
+                "relative_speed",
+                "car_ahead_throttle",
+                "car_ahead_brake",
+                "car_ahead_rpm",
+                "car_ahead_gear",
+                "car_ahead_valid"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.277743029412902,
+              "saved_epoch": 8,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "e89009766214623c02fa3f2f5455f88debf50b51"
+            }
+          }
+        },
+        {
+          "role": "column",
+          "training_circuit": "Monza",
+          "seed": 0,
+          "test_circuits": [
+            "Bahrain"
+          ],
+          "output_dir": "results/bahrain/test_column",
+          "checkpoints": {
+            "driver-only": {
+              "path": "checkpoints/monza_driver-only_seed0.pt",
+              "sha256": "9bbc3b9c8375217b16b9fd50b5507fffab65e89271e15d80a690b364086b8885",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 5.051111524099365,
+              "saved_epoch": 7,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "e0820f9fd1d684c09e722b3a0d7926a718fb73bc"
+            },
+            "traffic-aware": {
+              "path": "checkpoints/monza_traffic-aware_seed0.pt",
+              "sha256": "0743add45d6e3d12ae759120cba14696fe11410b661bea468b95433560767c37",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress",
+                "distance_to_car_ahead",
+                "car_ahead_speed",
+                "relative_speed",
+                "car_ahead_throttle",
+                "car_ahead_brake",
+                "car_ahead_rpm",
+                "car_ahead_gear",
+                "car_ahead_valid"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.445478686594396,
+              "saved_epoch": 21,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "e0820f9fd1d684c09e722b3a0d7926a718fb73bc"
+            }
+          }
+        },
+        {
+          "role": "column",
+          "training_circuit": "Monza",
+          "seed": 1,
+          "test_circuits": [
+            "Bahrain"
+          ],
+          "output_dir": "results/bahrain/test_column",
+          "checkpoints": {
+            "driver-only": {
+              "path": "checkpoints/monza_driver-only_seed1.pt",
+              "sha256": "f67f8fa329b0e752e0d198530f1ac25cac891e6a92bf5ede323aeda993164bd4",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.9353655235852125,
+              "saved_epoch": 5,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "55ee6a9b65df4de94222c9e98f34ecb6499245ff"
+            },
+            "traffic-aware": {
+              "path": "checkpoints/monza_traffic-aware_seed1.pt",
+              "sha256": "effa6d91f49f7899ed377a5b3d4fddc067bf3394c8d26f141ea25b6678bc7c3d",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress",
+                "distance_to_car_ahead",
+                "car_ahead_speed",
+                "relative_speed",
+                "car_ahead_throttle",
+                "car_ahead_brake",
+                "car_ahead_rpm",
+                "car_ahead_gear",
+                "car_ahead_valid"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.559746524590753,
+              "saved_epoch": 9,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "55ee6a9b65df4de94222c9e98f34ecb6499245ff"
+            }
+          }
+        },
+        {
+          "role": "column",
+          "training_circuit": "Monza",
+          "seed": 2,
+          "test_circuits": [
+            "Bahrain"
+          ],
+          "output_dir": "results/bahrain/test_column",
+          "checkpoints": {
+            "driver-only": {
+              "path": "checkpoints/monza_driver-only_seed2.pt",
+              "sha256": "3a7fbd731b6fb98b016a18c7e123344ee9e1faada572f9d0981d9e7a08f34e68",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 5.083058320775004,
+              "saved_epoch": 6,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "55ee6a9b65df4de94222c9e98f34ecb6499245ff"
+            },
+            "traffic-aware": {
+              "path": "checkpoints/monza_traffic-aware_seed2.pt",
+              "sha256": "2e826aa25ab32eee19197d0454ae11d9ae2594aa23f59d5afbd226558e81c1fc",
+              "feature_order": [
+                "speed",
+                "throttle",
+                "brake",
+                "rpm",
+                "gear",
+                "lap_progress",
+                "distance_to_car_ahead",
+                "car_ahead_speed",
+                "relative_speed",
+                "car_ahead_throttle",
+                "car_ahead_brake",
+                "car_ahead_rpm",
+                "car_ahead_gear",
+                "car_ahead_valid"
+              ],
+              "model_definition_version": "stage-a-speed-lstm-v1",
+              "best_validation_mae_kmh": 4.410151061393775,
+              "saved_epoch": 18,
+              "train_seasons": [
+                2022,
+                2023
+              ],
+              "val_seasons": [
+                2024
+              ],
+              "git_commit": "55ee6a9b65df4de94222c9e98f34ecb6499245ff"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "replaced_freeze_created_utc": "2026-12-12T07:11:55+00:00",
+      "replaced_freeze_sha256": "728a18708bcb774e9878c8be3c01c4695c3b118c2c7c908ec777a1615d753944",
+      "reason": "Efficiency rewrite after review: lap-table cache in laps.py, compressed replays, final_evaluate condensed to one tidy metrics table and a summary. Same checkpoints, windows, settings, metrics and references.",
+      "test_results_existed_when_replaced": false,
+      "checkpoints_unchanged": false
+    },
+    {
+      "replaced_freeze_created_utc": "2026-12-12T07:53:06+00:00",
+      "replaced_freeze_sha256": "62d82672164e6410536ff2aa0044a103c4642710fd748480802b8b58a7bb4144",
+      "reason": "windows.py: car-ahead identity check computed once per row (windows verified identical on Bahrain 2024); lap-table cache key uses the reading-age constant instead of all of windows.py.",
+      "test_results_existed_when_replaced": true,
+      "checkpoints_unchanged": true
+    },
+    {
+      "replaced_freeze_created_utc": "2026-12-12T08:09:48+00:00",
+      "replaced_freeze_sha256": "0cb7a6b08f372b8d59a4d816e4eaa3e8b05d3e033a6c449e435e24b66c25e608",
+      "reason": "Correction: checkpoints_unchanged now compares checkpoint sha256 only. The False values recorded by amendments 1-3 came from comparing differently shaped entries; the sha256 of all 8 checkpoints is identical in every freeze version.",
+      "test_results_existed_when_replaced": true,
+      "checkpoints_unchanged": true
+    }
+  ],
+  "git": {
+    "git_commit": "1963048e2264a3bcc86aa541e7508ad6ce78af93",
+    "git_dirty": true,
+    "git_diff_sha256": "cd03810a0cdec9c12ec50c54b415cc8e5addb7170b9c71f2df081927e222e87c",
+    "git_untracked": [
+      "results/bahrain/stage4_freeze.json",
+      "results/bahrain/stage4_source_snapshot.tar.gz",
+      "results/bahrain/test/error_matrix_improvement_long.csv",
+      "results/bahrain/test/error_matrix_long.csv",
+      "results/bahrain/test/metrics.csv",
+      "results/bahrain/test/stage4_run.json",
+      "results/bahrain/test/summary.md",
+      "results/bahrain/test/test_windows_bahrain_2025.csv.gz",
+      "results/bahrain/test/test_windows_bahrain_2025_driver_only.csv.gz",
+      "results/bahrain/test_column/error_matrix_improvement_long.csv",
+      "results/bahrain/test_column/error_matrix_long.csv",
+      "src/f1_forecasting/final_evaluate.py",
+      "tests/test_final_evaluate.py"
+    ],
+    "git_untracked_code_sha256": "099ca465e4cd1aa2ae0338021aedc9bf909d0d43266c1744c546cf4da9490ee7",
+    "source_snapshot": "results/bahrain/stage4_source_snapshot.tar.gz"
+  }
+}

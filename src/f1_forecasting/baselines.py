@@ -72,6 +72,29 @@ def linear_extrapolation_forecast(
     return intercept[:, None] + slope[:, None] * future_times[None, :]
 
 
+def speed_baselines(
+    speed_history: np.ndarray,
+    n_steps: int,
+    sample_rate_hz: float = 4.0,
+    lookback_seconds: float = 1.0,
+) -> dict[str, np.ndarray]:
+    """Persistence and linear-extrapolation speed forecasts for a batch of windows.
+
+    ``speed_history`` has shape ``(n_examples, timesteps)``, cutoff last.
+    Returns ``{"persistence": ..., "linear": ...}``, each ``(n_examples, n_steps)``.
+    """
+
+    history = np.asarray(speed_history, dtype=np.float64)
+    if history.ndim != 2:
+        raise ValueError("speed_history must have shape (n_examples, timesteps)")
+    return {
+        "persistence": persistence_forecast(history[:, -1], n_steps),
+        "linear": linear_extrapolation_forecast(
+            history, n_steps, sample_rate_hz=sample_rate_hz, lookback_seconds=lookback_seconds
+        ),
+    }
+
+
 def state_persistence_forecast(last_state: np.ndarray, n_steps: int) -> np.ndarray:
     """Repeat the latest observed brake state or gear at every future step.
 

@@ -1,0 +1,229 @@
+{
+  "data": "recorded",
+  "label": "recorded",
+  "circuit": "Bahrain",
+  "variant": "traffic-aware",
+  "channels": [
+    "speed",
+    "throttle",
+    "brake",
+    "rpm",
+    "gear",
+    "lap_progress",
+    "distance_to_car_ahead",
+    "car_ahead_speed",
+    "relative_speed",
+    "car_ahead_throttle",
+    "car_ahead_brake",
+    "car_ahead_rpm",
+    "car_ahead_gear",
+    "car_ahead_valid"
+  ],
+  "window": {
+    "input_steps": 40,
+    "forecast_steps": 8,
+    "sample_rate_hz": 4
+  },
+  "seed": 0,
+  "epoch_count": 13,
+  "max_epochs": 50,
+  "smoke": false,
+  "epoch_limit": 50,
+  "learning_rate": 0.001,
+  "batch_size": 128,
+  "patience": 5,
+  "loss": "mse",
+  "optimizer": "adam",
+  "initialization": "from_scratch",
+  "early_stopping": "in_circuit_validation_mae",
+  "model_definition_version": "stage-a-speed-lstm-v1",
+  "hidden_size": 64,
+  "num_layers": 2,
+  "dropout": 0.1,
+  "parameter_count": 54280,
+  "traffic_parameter_count_difference": 2048,
+  "parameter_difference_note": "The traffic-aware model keeps every driver-only channel and adds 8 car-ahead channels. Those extra inputs change only the first LSTM layer's input-to-hidden matrix: 4 gates * hidden size 64 * 8 extra channels = 2048 parameters. The second layer, the biases, the recurrent weights, and the 8-speed head stay the same size. No extra channel is dropped.",
+  "train_mse_initial": 1.0026863046699026,
+  "train_mse_final": 0.008922041224705121,
+  "saved_epoch": 8,
+  "best_validation_mae_kmh": 4.277743029412902,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_mse": 0.015578424022060403,
+      "val_mae_kmh": 5.974077200816408
+    },
+    {
+      "epoch": 2,
+      "train_mse": 0.01171850369045349,
+      "val_mae_kmh": 5.580224032318042
+    },
+    {
+      "epoch": 3,
+      "train_mse": 0.01102973603374142,
+      "val_mae_kmh": 4.90175647313958
+    },
+    {
+      "epoch": 4,
+      "train_mse": 0.016074421994025506,
+      "val_mae_kmh": 5.831208336855881
+    },
+    {
+      "epoch": 5,
+      "train_mse": 0.01046447193868653,
+      "val_mae_kmh": 5.170546219608634
+    },
+    {
+      "epoch": 6,
+      "train_mse": 0.0095695584139339,
+      "val_mae_kmh": 4.941450957850656
+    },
+    {
+      "epoch": 7,
+      "train_mse": 0.009706041391435546,
+      "val_mae_kmh": 5.027624458660877
+    },
+    {
+      "epoch": 8,
+      "train_mse": 0.008922041224705121,
+      "val_mae_kmh": 4.277743029412902
+    },
+    {
+      "epoch": 9,
+      "train_mse": 0.008830734450501388,
+      "val_mae_kmh": 4.397881168860849
+    },
+    {
+      "epoch": 10,
+      "train_mse": 0.009152035946349186,
+      "val_mae_kmh": 4.446948478444253
+    },
+    {
+      "epoch": 11,
+      "train_mse": 0.009174499352425475,
+      "val_mae_kmh": 4.817399076579373
+    },
+    {
+      "epoch": 12,
+      "train_mse": 0.008176574917311474,
+      "val_mae_kmh": 4.295981891614677
+    },
+    {
+      "epoch": 13,
+      "train_mse": 0.008305537693692867,
+      "val_mae_kmh": 4.4426715477446495
+    }
+  ],
+  "checkpoint": "checkpoints/bahrain_traffic-aware_seed0.pt",
+  "training_seconds": 272.91170537495054,
+  "run_environment": {
+    "python": "3.14.7",
+    "torch": "2.15.0",
+    "numpy": "2.4.1",
+    "pandas": "3.1.2",
+    "fastf1": "3.10.0",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "cpu_count": 12,
+    "torch_threads": 8,
+    "device": "cpu"
+  },
+  "source": "FastF1",
+  "train_seasons": [
+    2022,
+    2023
+  ],
+  "val_seasons": [
+    2024
+  ],
+  "test_seasons_loaded": false,
+  "track_length_m": 5412.0,
+  "lap_progress": "distance integrated from the lap start with each sample's own speed, divided by the published circuit length in metres",
+  "filters": "complete lap, green flag, no pit entry or exit, dry",
+  "skipped_drivers": [],
+  "validation_persistence_mae_kmh": 28.8837434419567,
+  "validation_linear_mae_kmh": 26.679632010640653,
+  "driver_only_checkpoint": "checkpoints/bahrain_driver-only_seed0.pt",
+  "driver_only_retrained": false,
+  "driver_only_shared_window_validation_mae_kmh": 3.961941701629219,
+  "paired_comparison": "Both models are scored on the windows kept after the traffic rules. A window is dropped when the car ahead changes inside the 10 s input while ahead_valid is 1. The driver-only model was not retrained. It was trained on the larger driver-only window set, which had no traffic columns and did not apply that filter. Clear air stays in the kept set with ahead_valid 0 and the traffic channels set to 0.",
+  "driver_only_trained_window_rows": 91887,
+  "driver_only_original_validation_windows": 69466,
+  "driver_only_original_validation_mae_kmh": 3.974482941893609,
+  "validation_ahead_valid_step_fraction": 0.9479265499150226,
+  "train_ahead_valid_step_fraction": 0.9472546909523865,
+  "windows_dropped_for_car_ahead_change": 8145,
+  "traffic": "FastF1 calculate_driver_ahead on each single lap. Ahead speed, throttle, brake, rpm, and gear are that car's latest sample at or before the same time, at most 0.5 s old. A channel that cannot be aligned that way sets ahead_valid to 0. An unknown car ahead is ahead_valid 0 with a missing gap, not a gap of 0.",
+  "ahead_identity": "driver code",
+  "fastf1_version": "3.10.0",
+  "ahead_valid_fraction": 0.9447535524437918,
+  "git_commit": "e89009766214623c02fa3f2f5455f88debf50b51",
+  "git_dirty": true,
+  "git_diff_sha256": "97d64bdd39f2d25ee8c5da34eda3d7977534a4028a4e40c57697dc5f84e12575",
+  "git_untracked": [
+    "results/bahrain/bahrain_driver-only_train_windows.csv.gz",
+    "results/bahrain/bahrain_traffic-aware_train_windows.csv.gz",
+    "results/bahrain/driver-only_seed0_validation.json",
+    "results/bahrain/driver-only_train_windows.csv.gz",
+    "results/bahrain/failure_analysis_seed0.json",
+    "results/bahrain/failure_by_driver_seed0.png",
+    "results/bahrain/failure_by_phase_seed0.png",
+    "results/bahrain/failure_examples_seed0.png",
+    "results/bahrain/learning_curves_seed0.png",
+    "results/bahrain/traffic-aware_seed0_validation.json",
+    "results/bahrain/traffic-aware_train_windows.csv.gz",
+    "src/f1_forecasting/failure_analysis.py",
+    "src/f1_forecasting/plot_learning_curves.py",
+    "tests/test_train_window_cap.py"
+  ],
+  "git_untracked_code_sha256": "d7113f0146578c781069c072b09c9aa84ba772034d00b1fc3a172ec2393d014a",
+  "window_rejections": {
+    "gap": 60236,
+    "pit": 0,
+    "traffic_identity": 8145,
+    "missing": 0
+  },
+  "window_train_rows": 87349,
+  "window_val_rows": 67665,
+  "train_window_cap": 87349,
+  "train_windows_available": 104498,
+  "train_window_selection": {
+    "method": "even split across weekends, then across drivers in each weekend; uniform random inside each weekend-driver group",
+    "selection_seed": 0,
+    "independent_of_training_seed": true,
+    "per_weekend": {
+      "2022_bahrain": 43675,
+      "2023_bahrain": 43674
+    },
+    "drivers": 40,
+    "ids_file": "results/bahrain/bahrain_traffic-aware_train_windows.csv.gz",
+    "ids_sha256": "10a0575ef45a0c8e7286e7a62827b914a62d737d47214bc5ef306529960e3ab0"
+  },
+  "test_scored": false,
+  "validation_improvement_vs_persistence_kmh": 24.606000412543796,
+  "validation_mae_by_horizon_kmh": {
+    "model": {
+      "all": 4.277743029412901,
+      "0.5s": 3.6353561021096708,
+      "1s": 4.105085208944076,
+      "2s": 5.198951947421674
+    },
+    "persistence": {
+      "all": 28.8837434419567,
+      "0.5s": 13.854814157984187,
+      "1s": 25.98541343382842,
+      "2s": 49.078090593364365
+    },
+    "linear": {
+      "all": 26.679632010640653,
+      "0.5s": 10.314372275179192,
+      "1s": 21.375272297347227,
+      "2s": 52.02898100938447
+    }
+  },
+  "beats_persistence": true,
+  "beats_linear": true,
+  "pipeline_seconds": 536.0587546250317,
+  "validation_improvement_vs_driver_only_kmh": -0.3158013277836833,
+  "traffic_helped": false
+}

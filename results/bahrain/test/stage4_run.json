@@ -1,0 +1,186 @@
+{
+  "freeze": "results/bahrain/stage4_freeze.json",
+  "freeze_sha256": "c554a600a555483852272ccc704d76503f926e0dc13ea64b76bb0f4536f358ee",
+  "run_finished_utc": "2026-12-12T08:22:39+00:00",
+  "test_season": 2025,
+  "test_circuits": {
+    "Monza": {
+      "status": "ok",
+      "weekend": "2025_monza",
+      "laps": 914,
+      "skipped_drivers": [],
+      "paired_windows": 41434,
+      "own_windows": 43107,
+      "paired_rejections": {
+        "gap": 22808,
+        "pit": 0,
+        "traffic_identity": 1673,
+        "missing": 0
+      },
+      "own_rejections": {
+        "gap": 22808,
+        "pit": 0,
+        "traffic_identity": 0,
+        "missing": 0
+      },
+      "paired_window_ids_sha256": "bf6ab812850114e2af5bcc8da6d498b939996ca40f242f73172ea2aeec07fc30",
+      "own_window_ids_sha256": "0ff3fc769f1da40f128e434694c984e23792ace0875689c83407ded1c4e417a8",
+      "traffic_group_counts": {
+        "clear_air": 21507,
+        "close": 12617,
+        "intermediate": 7310
+      },
+      "track_profile": {
+        "seasons": [
+          2022,
+          2023
+        ],
+        "laps": 1676,
+        "length_m": 5740.0
+      },
+      "load_seconds": 2.8018813328817487
+    },
+    "Monaco": {
+      "status": "ok",
+      "weekend": "2025_monaco",
+      "laps": 1177,
+      "skipped_drivers": [],
+      "paired_windows": 44200,
+      "own_windows": 46274,
+      "paired_rejections": {
+        "gap": 31115,
+        "pit": 0,
+        "traffic_identity": 2074,
+        "missing": 0
+      },
+      "own_rejections": {
+        "gap": 31115,
+        "pit": 0,
+        "traffic_identity": 0,
+        "missing": 0
+      },
+      "paired_window_ids_sha256": "58fa2e0978fa4f0e49c3c2e142a00f1276b978e75712c6f1ad24bfd178929f1f",
+      "own_window_ids_sha256": "cf8ee4dd4d00753c90b0738022c8caa5d9e3fad14bd03ed5b3d8a4b8bd75333b",
+      "traffic_group_counts": {
+        "clear_air": 21656,
+        "close": 13992,
+        "intermediate": 8552
+      },
+      "track_profile": {
+        "seasons": [
+          2022,
+          2023
+        ],
+        "laps": 1651,
+        "length_m": 3270.0
+      },
+      "load_seconds": 2.536367458058521
+    },
+    "Silverstone": {
+      "status": "ok",
+      "weekend": "2025_silverstone",
+      "laps": 428,
+      "skipped_drivers": [],
+      "paired_windows": 23149,
+      "own_windows": 24059,
+      "paired_rejections": {
+        "gap": 13938,
+        "pit": 0,
+        "traffic_identity": 910,
+        "missing": 0
+      },
+      "own_rejections": {
+        "gap": 13938,
+        "pit": 0,
+        "traffic_identity": 0,
+        "missing": 0
+      },
+      "paired_window_ids_sha256": "da6c8133c333beece299a60f7dc4a9e9e31cac9ff6e88b1337a50622743fcd3b",
+      "own_window_ids_sha256": "8c883c3af93d7f305e6463bd2cf9939e5557de472bf8f0af71cbdea16717fa9f",
+      "traffic_group_counts": {
+        "clear_air": 12480,
+        "close": 4959,
+        "intermediate": 5710
+      },
+      "track_profile": {
+        "seasons": [
+          2022,
+          2023
+        ],
+        "laps": 1478,
+        "length_m": 5800.0
+      },
+      "load_seconds": 1.2598468330688775
+    },
+    "Bahrain": {
+      "status": "ok",
+      "weekend": "2025_bahrain",
+      "laps": 992,
+      "skipped_drivers": [],
+      "paired_windows": 48580,
+      "own_windows": 55461,
+      "paired_rejections": {
+        "gap": 30846,
+        "pit": 0,
+        "traffic_identity": 6881,
+        "missing": 0
+      },
+      "own_rejections": {
+        "gap": 30846,
+        "pit": 0,
+        "traffic_identity": 0,
+        "missing": 0
+      },
+      "paired_window_ids_sha256": "5f6a20318d8a33e7b8a67034203e8ad266f6c937ce819b2b9cc14dc37766f754",
+      "own_window_ids_sha256": "0b33506577484afe0a71c351ab61c7851d3d5516b804d1928d6e71c8d65ba798",
+      "traffic_group_counts": {
+        "clear_air": 18635,
+        "close": 15180,
+        "intermediate": 14765
+      },
+      "track_profile": {
+        "seasons": [
+          2022,
+          2023
+        ],
+        "laps": 1767,
+        "length_m": 5350.0
+      },
+      "load_seconds": 2.8409698749892414
+    }
+  },
+  "run_environment": {
+    "python": "3.14.7",
+    "torch": "2.15.0",
+    "numpy": "2.4.1",
+    "pandas": "3.1.2",
+    "fastf1": "3.10.0",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "cpu_count": 12,
+    "torch_threads": 8,
+    "device": "cpu"
+  },
+  "git": {
+    "git_commit": "1963048e2264a3bcc86aa541e7508ad6ce78af93",
+    "git_dirty": true,
+    "git_diff_sha256": "cd03810a0cdec9c12ec50c54b415cc8e5addb7170b9c71f2df081927e222e87c",
+    "git_untracked": [
+      "results/bahrain/stage4_freeze.json",
+      "results/bahrain/stage4_source_snapshot.tar.gz",
+      "results/bahrain/test/error_matrix_improvement_long.csv",
+      "results/bahrain/test/error_matrix_long.csv",
+      "results/bahrain/test/metrics.csv",
+      "results/bahrain/test/stage4_run.json",
+      "results/bahrain/test/summary.md",
+      "results/bahrain/test/test_windows_bahrain_2025.csv.gz",
+      "results/bahrain/test/test_windows_bahrain_2025_driver_only.csv.gz",
+      "results/bahrain/test_column/error_matrix_improvement_long.csv",
+      "results/bahrain/test_column/error_matrix_long.csv",
+      "src/f1_forecasting/final_evaluate.py",
+      "tests/test_final_evaluate.py"
+    ],
+    "git_untracked_code_sha256": "099ca465e4cd1aa2ae0338021aedc9bf909d0d43266c1744c546cf4da9490ee7"
+  },
+  "elapsed_seconds": 42.87590412492864
+}

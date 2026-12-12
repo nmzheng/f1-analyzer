@@ -1,0 +1,17 @@
+driver_only_run_id,traffic_aware_run_id,training_circuit,test_circuit,seed,horizon,driver_only_mae,traffic_aware_mae,improvement_mae,n_weekends
+bahrain_on_monza_2025_seed0,bahrain_on_monza_2025_seed0,Bahrain,Monza,0,full,37.34768936,46.6999228,-9.352233432,1
+bahrain_on_monza_2025_seed0,bahrain_on_monza_2025_seed0,Bahrain,Monza,0,0.5s,25.6983384,29.71340158,-4.015063185,1
+bahrain_on_monza_2025_seed0,bahrain_on_monza_2025_seed0,Bahrain,Monza,0,1s,35.23545781,46.45410025,-11.21864245,1
+bahrain_on_monza_2025_seed0,bahrain_on_monza_2025_seed0,Bahrain,Monza,0,2s,52.51332625,66.10969205,-13.5963658,1
+bahrain_on_monaco_2025_seed0,bahrain_on_monaco_2025_seed0,Bahrain,Monaco,0,full,28.43892821,28.74105792,-0.3021297141,1
+bahrain_on_monaco_2025_seed0,bahrain_on_monaco_2025_seed0,Bahrain,Monaco,0,0.5s,15.20510706,16.02788226,-0.8227751975,1
+bahrain_on_monaco_2025_seed0,bahrain_on_monaco_2025_seed0,Bahrain,Monaco,0,1s,25.24300027,25.79356387,-0.5505636013,1
+bahrain_on_monaco_2025_seed0,bahrain_on_monaco_2025_seed0,Bahrain,Monaco,0,2s,46.00825746,45.84422364,0.164033825,1
+bahrain_on_silverstone_2025_seed0,bahrain_on_silverstone_2025_seed0,Bahrain,Silverstone,0,full,33.97166296,35.09159482,-1.119931856,1
+bahrain_on_silverstone_2025_seed0,bahrain_on_silverstone_2025_seed0,Bahrain,Silverstone,0,0.5s,21.09910602,20.89258105,0.2065249743,1
+bahrain_on_silverstone_2025_seed0,bahrain_on_silverstone_2025_seed0,Bahrain,Silverstone,0,1s,31.32725082,33.71679695,-2.389546128,1
+bahrain_on_silverstone_2025_seed0,bahrain_on_silverstone_2025_seed0,Bahrain,Silverstone,0,2s,50.9467541,52.99762927,-2.050875164,1
+bahrain_on_bahrain_2025_seed0,bahrain_on_bahrain_2025_seed0,Bahrain,Bahrain,0,full,4.307479676,4.565899383,-0.2584197073,1
+bahrain_on_bahrain_2025_seed0,bahrain_on_bahrain_2025_seed0,Bahrain,Bahrain,0,0.5s,3.645154455,3.99698543,-0.3518309745,1
+bahrain_on_bahrain_2025_seed0,bahrain_on_bahrain_2025_seed0,Bahrain,Bahrain,0,1s,4.139568441,4.375197237,-0.2356287961,1
+bahrain_on_bahrain_2025_seed0,bahrain_on_bahrain_2025_seed0,Bahrain,Bahrain,0,2s,5.10882566,5.302824646,-0.1939989863,1

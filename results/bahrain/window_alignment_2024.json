@@ -1,0 +1,47 @@
+{
+  "circuit": "Bahrain",
+  "season": 2024,
+  "car_ahead": {
+    "windows_checked": 67665,
+    "traffic_identity_rejections": 1801,
+    "valid_input_steps_checked": 2565658,
+    "valid_step_fraction": 0.9479265499150226,
+    "windows_with_no_known_car_ahead": 3481,
+    "car_ahead_reading_age_s": {
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "gap_m": "from FastF1 calculate_driver_ahead; finite and >= 0 checked, value not recomputed"
+  },
+  "alignment": {
+    "windows_checked": 69466,
+    "max_abs_difference": 0.0,
+    "inputs_after_cutoff": 0,
+    "independent_candidates": 85879,
+    "independent_gap_rejections": 16413,
+    "build_windows_rejections": {
+      "gap": 16413,
+      "pit": 0,
+      "traffic_identity": 0,
+      "missing": 0
+    },
+    "first_target_step_copied_from_a_reading_at_or_before_cutoff": 8488,
+    "first_target_step_copied_fraction": 0.12218927244983158
+  },
+  "plot": {
+    "driver": "ALB",
+    "lap": 2,
+    "examples": [
+      {
+        "kind": "kept",
+        "cutoff_s_into_lap": 58.75
+      },
+      {
+        "kind": "rejected for a gap",
+        "cutoff_s_into_lap": 28.75
+      }
+    ],
+    "file": "window_alignment_2024_ALB_lap2.png"
+  }
+}

@@ -26,14 +26,22 @@ Run from the repository root:
     .venv/bin/python -m src.f1_forecasting.train --smoke
     .venv/bin/python -m src.f1_forecasting.train --circuit Silverstone
     .venv/bin/python -m src.f1_forecasting.train --circuit Silverstone --variant traffic-aware
+    .venv/bin/python -m src.f1_forecasting.train --circuit Bahrain --max-train-windows 91887
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
+import io
 import json
+import os
+import platform
 import subprocess
 import sys
+import tarfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,7 +55,11 @@ from src.f1_forecasting.baselines import (
     linear_extrapolation_forecast,
     persistence_forecast,
 )
-from src.f1_forecasting.evaluate import CANONICAL_CIRCUITS
+from src.f1_forecasting.evaluate import (
+    CANONICAL_CIRCUITS,
+    POINT_HORIZONS_S,
+    _horizon_index,
+)
 from src.f1_forecasting.laps import load_training_lap_table, training_seasons
 from src.f1_forecasting.manifest import weekend_id
 from src.f1_forecasting.model import (
@@ -80,6 +92,9 @@ DEFAULT_BATCH_SIZE = 128
 DEFAULT_MAX_EPOCHS = 50
 DEFAULT_PATIENCE = 5
 SMOKE_MAX_EPOCHS = 2
+# The training-window subsample does not depend on the training seed, so
+# seeds 1 and 2 train on exactly the windows seed 0 used.
+TRAIN_WINDOW_SELECTION_SEED = 0
 
 
 @dataclass(frozen=True)
@@ -420,6 +435,7 @@ def train_speed_model(
     _check_partition("train", train_inputs, train_targets, len(channels))
     _check_partition("val", val_inputs, val_targets, len(channels))
     limit = _epoch_limit(max_epochs, smoke)
+    started = time.perf_counter()
 
     # Training rows only. The validation partition is transformed later
     # and is not an argument to either fit.
@@ -475,6 +491,7 @@ def train_speed_model(
 
     model.load_state_dict(best_state)
     final_mse = _training_mse(model, train_x, train_y)
+    training_seconds = time.perf_counter() - started
     label = "synthetic" if synthetic else "recorded"
     checkpoint_path = Path(checkpoint_path)
     try:
@@ -517,6 +534,8 @@ def train_speed_model(
         "best_validation_mae_kmh": best_mae,
         "epochs": epoch_rows,
         "checkpoint": displayed_checkpoint,
+        "training_seconds": training_seconds,
+        "run_environment": run_environment(),
     }
     if synthetic:
         record["data"] = "synthetic"
@@ -636,7 +655,228 @@ def _git_state() -> dict:
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         return {"git_commit": "", "git_dirty": True}
-    return {"git_commit": commit, "git_dirty": bool(dirty)}
+    state = {"git_commit": commit, "git_dirty": bool(dirty)}
+    if dirty:
+        # A dirty tree is not reproducible from the commit alone. The hash
+        # lets a later reader check whether their working diff matches.
+        try:
+            diff = subprocess.check_output(
+                ["git", "diff", "HEAD"], cwd=ROOT, stderr=subprocess.DEVNULL
+            )
+        except (OSError, subprocess.CalledProcessError):
+            diff = b""
+        state["git_diff_sha256"] = hashlib.sha256(diff).hexdigest()
+        try:
+            untracked = subprocess.check_output(
+                ["git", "ls-files", "--others", "--exclude-standard"],
+                cwd=ROOT,
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).split()
+        except (OSError, subprocess.CalledProcessError):
+            untracked = []
+        state["git_untracked"] = sorted(untracked)
+        # git diff skips new files, so hash the content of new code and
+        # config files too. Result tables and plots are left out.
+        code = hashlib.sha256()
+        for name in sorted(untracked):
+            if name.endswith((".py", ".yaml", ".yml", ".txt", ".ini")):
+                code.update(name.encode("utf-8") + b"\0")
+                code.update((ROOT / name).read_bytes())
+        state["git_untracked_code_sha256"] = code.hexdigest()
+    return state
+
+
+def write_source_snapshot(path: Path) -> None:
+    """Save the uncommitted source a dirty run used, as a small tar.gz.
+
+    It holds the base commit, ``git diff HEAD`` byte for byte (its sha256
+    is ``git_diff_sha256``) and every new code or config file under
+    ``untracked/`` (they give ``git_untracked_code_sha256``). Later edits
+    to the working tree then cannot orphan the run record.
+    """
+
+    diff = subprocess.check_output(["git", "diff", "HEAD"], cwd=ROOT)
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT)
+    untracked = subprocess.check_output(
+        ["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, text=True
+    ).split()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(path, "w:gz") as tar:
+
+        def add(name: str, data: bytes) -> None:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mtime = 0
+            tar.addfile(info, io.BytesIO(data))
+
+        add("base_commit.txt", commit)
+        add("git_diff_HEAD.patch", diff)
+        for name in sorted(untracked):
+            if name.endswith((".py", ".yaml", ".yml", ".txt", ".ini")):
+                add("untracked/" + name, (ROOT / name).read_bytes())
+
+
+def _package_version(name: str) -> str:
+    try:
+        from importlib.metadata import version
+
+        return version(name)
+    except Exception:  # noqa: BLE001 - a missing package is recorded, not fatal
+        return "not installed"
+
+
+def _cpu_name() -> str:
+    if sys.platform == "darwin":
+        try:
+            return subprocess.check_output(
+                ["sysctl", "-n", "machdep.cpu.brand_string"], text=True
+            ).strip()
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    return platform.processor() or platform.machine()
+
+
+def run_environment() -> dict:
+    """Library versions and hardware for the run record.
+
+    Training runs on the CPU: no tensor is moved to an accelerator, so the
+    device is recorded as cpu even when MPS or CUDA is present.
+    """
+
+    return {
+        "python": platform.python_version(),
+        "torch": torch.__version__,
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "fastf1": _package_version("fastf1"),
+        "platform": platform.platform(),
+        "cpu": _cpu_name(),
+        "cpu_count": os.cpu_count(),
+        "torch_threads": torch.get_num_threads(),
+        "device": "cpu",
+    }
+
+
+def _water_fill(sizes: dict, quota: int) -> dict:
+    """Split ``quota`` as evenly as possible across groups of ``sizes``.
+
+    A group smaller than its even share keeps every row, and the rest is
+    shared among the larger groups. Leftover single rows go to groups in
+    sorted key order, so the result is deterministic.
+    """
+
+    remaining = dict(sizes)
+    allocation = {key: 0 for key in sizes}
+    left = int(quota)
+    while left > 0 and remaining:
+        share = left // len(remaining)
+        small = {key: size for key, size in remaining.items() if size <= share}
+        if small:
+            for key, size in small.items():
+                allocation[key] += size
+                left -= size
+                del remaining[key]
+            continue
+        for key in remaining:
+            allocation[key] += share
+        left -= share * len(remaining)
+        for key in sorted(remaining)[:left]:
+            allocation[key] += 1
+        left = 0
+    return allocation
+
+
+def select_training_windows(
+    example_ids,
+    cap: int,
+    *,
+    selection_seed: int = TRAIN_WINDOW_SELECTION_SEED,
+) -> np.ndarray:
+    """Indices of at most ``cap`` training windows, balanced by weekend then driver.
+
+    The cap is split evenly across weekends, then each weekend's share is
+    split evenly across its drivers (``_water_fill``). Inside one
+    weekend-driver group the windows are drawn uniformly at random with
+    ``selection_seed``. The returned indices are sorted.
+    """
+
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
+        raise ValueError("cap must be a positive int")
+    groups: dict[str, dict[str, list[int]]] = {}
+    for index, example in enumerate(example_ids):
+        groups.setdefault(example.weekend, {}).setdefault(example.driver, []).append(index)
+    total = sum(len(rows) for drivers in groups.values() for rows in drivers.values())
+    if total <= cap:
+        return np.arange(total, dtype=int)
+    rng = np.random.default_rng(selection_seed)
+    weekend_quota = _water_fill(
+        {weekend: sum(len(rows) for rows in drivers.values()) for weekend, drivers in groups.items()},
+        cap,
+    )
+    chosen: list[int] = []
+    for weekend in sorted(groups):
+        drivers = groups[weekend]
+        driver_quota = _water_fill(
+            {driver: len(rows) for driver, rows in drivers.items()},
+            weekend_quota[weekend],
+        )
+        for driver in sorted(drivers):
+            rows = np.asarray(drivers[driver], dtype=int)
+            take = driver_quota[driver]
+            if take >= rows.size:
+                chosen.extend(rows.tolist())
+            else:
+                chosen.extend(rng.choice(rows, size=take, replace=False).tolist())
+    return np.asarray(sorted(chosen), dtype=int)
+
+
+def _write_window_selection(path: Path, example_ids) -> str:
+    """Write the kept training-window ids as gzipped CSV; return their sha256."""
+
+    lines = ["weekend,session,driver,lap,cutoff_time"]
+    lines.extend(
+        f"{e.weekend},{e.session},{e.driver},{e.lap},{float(e.cutoff_time):.3f}"
+        for e in example_ids
+    )
+    body = ("\n".join(lines) + "\n").encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.GzipFile(path, "wb", mtime=0) as handle:
+        handle.write(body)
+    return hashlib.sha256(body).hexdigest()
+
+
+def _validation_horizon_report(
+    forecaster: Forecaster,
+    inputs: np.ndarray,
+    targets: np.ndarray,
+    *,
+    batch_size: int = 1024,
+) -> dict:
+    """Model, persistence and linear MAE at 0.5 s, 1 s, 2 s and over all 8 steps."""
+
+    features = np.asarray(inputs)
+    actual = np.asarray(targets, dtype=np.float64)
+    predicted = np.concatenate(
+        [forecaster.predict(features[start:start + batch_size]) for start in range(0, len(features), batch_size)]
+    ).reshape(actual.shape)
+    history = np.asarray(features[:, :, 0], dtype=np.float64)
+    forecasts = {
+        "model": predicted,
+        "persistence": persistence_forecast(history[:, -1], FORECAST_STEPS),
+        "linear": linear_extrapolation_forecast(
+            history, FORECAST_STEPS, sample_rate_hz=SAMPLE_RATE_HZ, lookback_seconds=1.0
+        ),
+    }
+    report: dict = {}
+    for name, forecast in forecasts.items():
+        error = np.abs(forecast - actual)
+        row = {"all": float(error.mean())}
+        for seconds in POINT_HORIZONS_S:
+            step = _horizon_index(seconds, FORECAST_STEPS, SAMPLE_RATE_HZ)
+            row[f"{seconds:g}s"] = float(error[:, step].mean())
+        report[name] = row
+    return report
 
 
 def _validation_baselines(inputs: np.ndarray, targets: np.ndarray) -> dict[str, float]:
@@ -836,6 +1076,7 @@ def _run_recorded(args) -> int:
     if args.variant not in {DRIVER_ONLY, TRAFFIC_AWARE}:
         print(f"unknown variant {args.variant}", file=sys.stderr)
         return 2
+    pipeline_started = time.perf_counter()
     train_years, val_years = training_seasons()
     table, info = load_training_lap_table(
         args.circuit,
@@ -863,6 +1104,37 @@ def _run_recorded(args) -> int:
             return 1
     train_index = np.asarray(train_index, dtype=int)
     val_index = np.asarray(val_index, dtype=int)
+    train_windows_available = int(train_index.size)
+    selection: dict = {}
+    if args.max_train_windows is not None:
+        keep = select_training_windows(
+            [built.example_ids[i] for i in train_index], args.max_train_windows
+        )
+        train_index = train_index[keep]
+        kept_ids = [built.example_ids[i] for i in train_index]
+        ids_path = ROOT / "results" / args.circuit.lower() / (
+            f"{args.circuit.lower()}_{args.variant}_train_windows.csv.gz"
+        )
+        per_weekend: dict[str, int] = {}
+        for example in kept_ids:
+            per_weekend[example.weekend] = per_weekend.get(example.weekend, 0) + 1
+        selection = {
+            "train_window_cap": int(args.max_train_windows),
+            "train_windows_available": train_windows_available,
+            "train_window_selection": {
+                "method": "even split across weekends, then across drivers in each weekend; uniform random inside each weekend-driver group",
+                "selection_seed": TRAIN_WINDOW_SELECTION_SEED,
+                "independent_of_training_seed": True,
+                "per_weekend": per_weekend,
+                "drivers": len({(e.weekend, e.driver) for e in kept_ids}),
+                "ids_file": str(ids_path.relative_to(ROOT)),
+                "ids_sha256": _write_window_selection(ids_path, kept_ids),
+            },
+        }
+        print(
+            f"train_window_cap: {args.max_train_windows} "
+            f"(kept {train_index.size} of {train_windows_available})"
+        )
     print("window_source: FastF1")
     print("fastf1_session_loaded: true")
     print("test_seasons_loaded: false")
@@ -919,6 +1191,16 @@ def _run_recorded(args) -> int:
             flush=True,
         )
     checkpoint = args.checkpoint or _recorded_checkpoint(args.circuit, args.variant, args.seed)
+    if not selection:
+        selection = {"train_window_cap": None, "train_windows_available": train_windows_available}
+    git_state = _git_state()
+    if git_state["git_dirty"] and git_state["git_commit"]:
+        snapshot = ROOT / "results" / args.circuit.lower() / (
+            f"{args.variant}_seed{args.seed}_source_snapshot.tar.gz"
+        )
+        write_source_snapshot(snapshot)
+        git_state["source_snapshot"] = str(snapshot.relative_to(ROOT))
+        print(f"uncommitted source saved to {git_state['source_snapshot']}", flush=True)
     result = train_speed_model(
         train_inputs,
         train_targets,
@@ -942,16 +1224,25 @@ def _run_recorded(args) -> int:
             "skipped_drivers": info["skipped_drivers"],
             **baselines,
             **comparison,
-            **_git_state(),
+            **git_state,
             "window_rejections": built.rejections,
             "window_train_rows": int(train_index.size),
             "window_val_rows": int(val_index.size),
+            **selection,
             "test_scored": False,
         },
     )
     improvement = baselines["validation_persistence_mae_kmh"] - result.best_validation_mae_kmh
     summary = dict(result.config)
     summary["validation_improvement_vs_persistence_kmh"] = improvement
+    summary["validation_mae_by_horizon_kmh"] = _validation_horizon_report(
+        result.forecaster, val_inputs, val_targets
+    )
+    summary["beats_persistence"] = bool(improvement > 0.0)
+    summary["beats_linear"] = bool(
+        result.best_validation_mae_kmh < baselines["validation_linear_mae_kmh"]
+    )
+    summary["pipeline_seconds"] = time.perf_counter() - pipeline_started
     if args.variant == TRAFFIC_AWARE:
         driver_mae = comparison["driver_only_shared_window_validation_mae_kmh"]
         versus_driver = driver_mae - result.best_validation_mae_kmh
@@ -1008,6 +1299,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max-epochs", type=int, default=DEFAULT_MAX_EPOCHS)
     parser.add_argument("--checkpoint", type=Path, default=None)
+    parser.add_argument(
+        "--max-train-windows",
+        type=int,
+        default=None,
+        help=(
+            "Cap the training windows at this count, balanced across weekends "
+            "and drivers. The selection uses a fixed seed, independent of "
+            "--seed, and is written under results/<circuit>/. Validation is "
+            "never capped."
+        ),
+    )
     return parser
 
 

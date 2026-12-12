@@ -1,7 +1,10 @@
 """Turn a cached FastF1 race into the lap table the window builder consumes.
 
 Training loads the train and validation seasons only. The test season is
-refused here, so a training command cannot score it by accident.
+refused here, so a training command cannot score it by accident. Stage 4
+is the one exception: :mod:`src.f1_forecasting.final_evaluate` passes a
+:class:`FrozenTestAccess`, and the test season loads only when the freeze
+it names still matches the source, configs and checkpoints on disk.
 
 ``traffic=True`` adds the car physically ahead. The identity and the gap
 come from FastF1's ``calculate_driver_ahead`` on that single lap, not from
@@ -18,6 +21,8 @@ and the length is not the maximum distance in the lap.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
 
@@ -33,8 +38,23 @@ from src.f1_forecasting.windows import MAX_AGE_SECONDS
 # FIA Grand Prix circuit length in metres. This is the published layout
 # length, not a distance measured from a lap in this dataset.
 PUBLISHED_CIRCUIT_LENGTH_M: dict[str, float] = {
+    "Monza": 5793.0,
+    "Monaco": 3337.0,
     "Silverstone": 5891.0,
+    "Bahrain": 5412.0,
 }
+
+
+@dataclass(frozen=True)
+class FrozenTestAccess:
+    """A Stage 4 freeze file and the sha256 it had when it was verified.
+
+    :func:`load_race_lap_table` re-verifies the freeze before it reads a
+    test-season race, so holding one of these is not enough by itself.
+    """
+
+    freeze_path: str
+    freeze_sha256: str
 
 
 def training_seasons() -> tuple[tuple[int, ...], tuple[int, ...]]:
@@ -50,13 +70,28 @@ def training_seasons() -> tuple[tuple[int, ...], tuple[int, ...]]:
     return train, val
 
 
-def refuse_test_season(season: int) -> None:
-    """Raise when ``season`` is the held-out test year."""
+def refuse_test_season(season: int, frozen: FrozenTestAccess | None = None) -> None:
+    """Raise when ``season`` is the held-out test year and no valid freeze is given.
 
-    if SPLITS.get(season) == "test":
+    With ``frozen``, the freeze file is re-verified (its own hash, then the
+    source, config and checkpoint hashes it records). Any mismatch raises.
+    """
+
+    if SPLITS.get(season) != "test":
+        return
+    if frozen is None:
         raise ValueError(
             f"{season} is the held-out test season and is not loaded for training"
         )
+    from pathlib import Path
+
+    from src.f1_forecasting.final_evaluate import verify_freeze
+
+    verified = verify_freeze(Path(frozen.freeze_path))
+    if verified["freeze_sha256"] != frozen.freeze_sha256:
+        raise ValueError("the freeze file changed after it was verified")
+    if season != verified["freeze"]["test_season"]:
+        raise ValueError(f"the freeze does not cover season {season}")
 
 
 def lap_distance_m(
@@ -213,13 +248,55 @@ def load_race_lap_table(
     season: int,
     *,
     traffic: bool = False,
+    frozen: FrozenTestAccess | None = None,
 ) -> tuple[pd.DataFrame, list[str]]:
-    """Usable laps for one race. Raises when ``season`` is the test split."""
+    """Usable laps for one race.
 
-    refuse_test_season(season)
+    Raises when ``season`` is the test split, unless ``frozen`` names a
+    Stage 4 freeze that still verifies.
+    """
+
+    refuse_test_season(season, frozen)
     if circuit not in PUBLISHED_CIRCUIT_LENGTH_M:
         raise ValueError(f"no published circuit length is recorded for {circuit}")
+    path = lap_table_cache_path(circuit, season, traffic)
+    if path.exists():
+        return pd.read_pickle(path)
+    result = _build_race_lap_table(circuit, season, traffic=traffic)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".partial")
+    pd.to_pickle(result, partial)
+    partial.replace(path)
+    return result
 
+
+# Modules whose code decides a lap table's content. Editing any of them,
+# or changing the FastF1 version or the reading-age limit (the one value
+# taken from windows.py), gives new cache keys, so a stale table is never reused.
+_LAP_TABLE_SOURCES = ("laps.py", "traffic.py", "manifest.py", "download.py")
+
+
+def lap_table_cache_path(circuit: str, season: int, traffic: bool):
+    """Where the finished lap table for one race is cached (under data/, git-ignored).
+
+    Recomputing the car ahead takes about 150 s per race; reading the cached
+    table takes about a second. The test-season check runs before the cache
+    is read, so caching does not bypass the Stage 4 freeze.
+    """
+
+    import hashlib
+    from importlib.metadata import version
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent
+    digest = hashlib.sha256(f"{circuit}|{season}|{traffic}|fastf1 {version('fastf1')}|{MAX_AGE_SECONDS}".encode())
+    for name in _LAP_TABLE_SOURCES:
+        digest.update((here / name).read_bytes())
+    kind = "traffic" if traffic else "driver"
+    return here.parents[1] / "data" / "lap_tables" / f"{circuit.lower()}_{season}_{kind}_{digest.hexdigest()[:16]}.pkl"
+
+
+def _build_race_lap_table(circuit: str, season: int, *, traffic: bool) -> tuple[pd.DataFrame, list[str]]:
     import fastf1
 
     from src.f1_forecasting.download import CACHE_DIR, _find_event, _load_session
