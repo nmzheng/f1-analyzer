@@ -2,8 +2,8 @@
 
 The demo never runs a network live. It reads replay files written here.
 
-Replay file (``.npz``, schema ``replay-v1``)
---------------------------------------------
+Replay file (``.npz``, schema ``replay-v2``; ``replay-v1`` files still load)
+----------------------------------------------------------------------------
 A replay file is a superset of the ``evaluate.save_predictions`` contract,
 so ``evaluate.load_predictions`` and ``python -m src.evaluate`` read it
 unchanged. One file holds one checkpoint pair (training circuit, seed)
@@ -23,15 +23,17 @@ Replay-only keys:
 
 - ``driver`` (n,), ``lap`` (n,), ``cutoff_time`` (n,) session seconds of
   the last input step
-- ``persistence`` (n, 8), ``linear`` (n, 8): baselines on the same windows
+- forecasts and speeds are stored as float32 in a compressed file
+  (about 5x smaller than v1). ``persistence`` and ``linear`` are not stored:
+  :func:`load_replay` recomputes them from ``speed_history``
 - ``split`` (``train``, ``val`` or ``test``) and ``data`` (``recorded`` or
   ``synthetic``)
 - ``checkpoint_driver_only``, ``checkpoint_traffic_aware`` (file names)
 - ``replay_schema``
 
-Validation and training seasons only, for now: ``laps.load_race_lap_table``
-refuses the test season. Exporting test replays is a Stage 4 step, once
-configurations are frozen.
+This command exports train and validation races only; ``laps.load_race_lap_table``
+refuses the test season. Test replays come from ``final_evaluate run``,
+after the Stage 4 freeze.
 
 Run from the repository root:
 
@@ -57,11 +59,12 @@ from src.f1_forecasting.download import ROOT
 from src.f1_forecasting.evaluate import CANONICAL_CIRCUITS, DRIVER_ONLY, TRAFFIC_AWARE
 from src.f1_forecasting.model import FORECAST_STEPS, INPUT_STEPS, SAMPLE_RATE_HZ
 
-REPLAY_SCHEMA = "replay-v1"
+REPLAY_SCHEMA = "replay-v2"
+READABLE_SCHEMAS = ("replay-v1", REPLAY_SCHEMA)
 DEMO_DIR = ROOT / "results" / "demo"
 SPLIT_NAMES = ("train", "val", "test")
 DATA_LABELS = ("recorded", "synthetic")
-_PER_WINDOW = ("y_true", "y_pred", "speed_history", "persistence", "linear", "weekend", "session", "driver", "lap", "cutoff_time")
+_PER_WINDOW = ("y_true", "y_pred", "speed_history", "weekend", "session", "driver", "lap", "cutoff_time")
 _SCALARS = (
     "run_id",
     "training_circuit",
@@ -126,16 +129,13 @@ def save_replay(
     for name, values in (("y_true", y_true), ("y_pred", y_pred), ("speed_history", history)):
         if not np.isfinite(values).all():
             raise ValueError(f"{name} contains NaN or infinite values")
-    baselines = speed_baselines(history, FORECAST_STEPS, sample_rate_hz=SAMPLE_RATE_HZ)
     payload = {
-        "y_true": y_true,
-        "y_pred": y_pred,
-        "speed_history": history,
+        "y_true": y_true.astype(np.float32),
+        "y_pred": y_pred.astype(np.float32),
+        "speed_history": history.astype(np.float32),
         **ids,
         "lap": lap,
         "cutoff_time": cutoff_time,
-        "persistence": baselines["persistence"],
-        "linear": baselines["linear"],
         "run_id": np.asarray(str(run_id)),
         "training_circuit": np.asarray(training_circuit),
         "test_circuit": np.asarray(test_circuit),
@@ -152,12 +152,12 @@ def save_replay(
         traffic = np.asarray(y_pred_traffic_aware, dtype=np.float64)
         if traffic.shape != (n, FORECAST_STEPS) or not np.isfinite(traffic).all():
             raise ValueError("y_pred_traffic_aware must be finite with the shape of y_pred")
-        payload["y_pred_traffic_aware"] = traffic
+        payload["y_pred_traffic_aware"] = traffic.astype(np.float32)
     destination = Path(path)
     if destination.suffix != ".npz":
         destination = destination.with_suffix(".npz")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(destination, **payload)
+    np.savez_compressed(destination, **payload)
     return destination
 
 
@@ -165,17 +165,20 @@ def load_replay(path: Path | str) -> dict:
     """Read a replay file. Scalars come back as Python values."""
 
     with np.load(path, allow_pickle=False) as stored:
-        if "replay_schema" not in stored.files or str(stored["replay_schema"].item()) != REPLAY_SCHEMA:
-            raise ValueError(f"{path} is not a {REPLAY_SCHEMA} replay file")
+        if "replay_schema" not in stored.files or str(stored["replay_schema"].item()) not in READABLE_SCHEMAS:
+            raise ValueError(f"{path} is not a replay file ({', '.join(READABLE_SCHEMAS)})")
         out = {name: stored[name] for name in _PER_WINDOW}
+        for name in ("y_true", "y_pred", "speed_history"):
+            out[name] = out[name].astype(np.float64)
         for name in ("weekend", "session", "driver"):
             out[name] = out[name].astype(str)
         if "y_pred_traffic_aware" in stored.files:
-            out["y_pred_traffic_aware"] = stored["y_pred_traffic_aware"]
+            out["y_pred_traffic_aware"] = stored["y_pred_traffic_aware"].astype(np.float64)
         for name in _SCALARS:
             out[name] = stored[name].item()
         out["seed"] = int(out["seed"])
         out["sample_rate_hz"] = float(out["sample_rate_hz"])
+    out.update(speed_baselines(out["speed_history"], FORECAST_STEPS, sample_rate_hz=SAMPLE_RATE_HZ))
     out["path"] = str(path)
     out["weekends"] = sorted(set(out["weekend"].tolist()))
     out["n_windows"] = len(out["y_true"])
@@ -203,7 +206,7 @@ def replay_catalog(directory: Path | str = DEMO_DIR) -> list[dict]:
     for path in sorted(Path(directory).glob("*.npz")):
         try:
             with np.load(path, allow_pickle=False) as stored:
-                if "replay_schema" not in stored.files or str(stored["replay_schema"].item()) != REPLAY_SCHEMA:
+                if "replay_schema" not in stored.files or str(stored["replay_schema"].item()) not in READABLE_SCHEMAS:
                     continue
                 entry = {name: stored[name].item() for name in ("training_circuit", "test_circuit", "split", "data")}
                 weekends = stored["weekend"].astype(str)

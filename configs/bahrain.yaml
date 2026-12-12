@@ -1,6 +1,8 @@
 # Bahrain specialist (member 4).
-# Pilot settings from the project spec. Unvalidated: inspect real
-# timestamp spacing and the data audit before treating any number as final.
+# Frozen for Stage 4 (final evaluation). The hashes of this file, the
+# source and the scored checkpoints are in results/bahrain/stage4_freeze.json.
+# The settings below were validated on 2022-2023 train and 2024 validation
+# only; the 2025 test race was not read before the freeze.
 # Weekend ids are not listed here. They belong in the shared manifest
 # after the availability audit. This file does not claim that any
 # session was downloaded or that a model was trained.
@@ -43,7 +45,7 @@ stage_b_targets:
   - brake
   - gear
 
-# Unvalidated pilot settings shared across circuits.
+# Settings shared across circuits (frozen for Stage 4).
 sample_rate_hz: 4
 input_seconds: 10
 input_steps: 40
@@ -67,4 +69,4 @@ max_epochs: 50
 early_stopping_patience: 5
 early_stopping_on: validation_only
 seed: 0
-settings_status: unvalidated_pilot
+settings_status: frozen_stage4
