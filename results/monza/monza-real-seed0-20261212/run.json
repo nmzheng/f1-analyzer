@@ -1,0 +1,689 @@
+{
+  "circuit": "Monza",
+  "data": "recorded",
+  "preparation_version": "monza-causal-integrated-gap-v1",
+  "relative_speed_definition": "ahead_minus_ego",
+  "seed": 0,
+  "max_epochs": 50,
+  "data_sha256": {
+    "2022": "9e889f362aad122357d4ed4f461c18a776b892a3a4da208694b2984826df2312",
+    "2023": "d50f672e3feb827c99d73bd556c7abc709f28d208625b0f790527f1870a7908e",
+    "2024": "0181b65502912cced6a4c21be0fe9ece97f42dfbc965c4d9af454039adca0e43"
+  },
+  "train": {
+    "examples": 742,
+    "rejections": {
+      "gap": 0,
+      "pit": 0,
+      "traffic_identity": 5142,
+      "missing": 116250
+    },
+    "weekends": [
+      "2022_monza",
+      "2023_monza"
+    ]
+  },
+  "val": {
+    "examples": 607,
+    "rejections": {
+      "gap": 0,
+      "pit": 0,
+      "traffic_identity": 3683,
+      "missing": 63616
+    },
+    "weekends": [
+      "2024_monza"
+    ]
+  },
+  "validation_persistence_mae_kmh": 26.661037891268535,
+  "validation_persistence_mae_at_2s_kmh": 44.57331136738056,
+  "train_valid_traffic_fraction": 0.9951145552560647,
+  "val_valid_traffic_fraction": 0.9939868204283361,
+  "training_complete": true,
+  "git_commit": "86b3379425e1151cfe8554bfe051f4e2d7b70990",
+  "git_dirty": true,
+  "python": "3.12.1 (v3.12.1:2305ca5144, Dec  7 2023, 17:23:39) [Clang 13.0.0 (clang-1300.0.29.30)]",
+  "packages": {
+    "torch": "2.2.2",
+    "numpy": "1.26.4",
+    "pandas": "2.3.3",
+    "fastf1": "3.9.2"
+  },
+  "device": "cpu",
+  "torch_num_threads": 4,
+  "source_sha256": {
+    "src/monza/prepare.py": "1f1037d851735580394dffafc1b7a3c6ae0bb3dd60875f6bc14daa5f10fcefd4",
+    "src/monza/train.py": "b147b24dc0b118647ef0d213f33cc8c8123e6b5e3e753999af7dcb4784d77a0b",
+    "src/f1_forecasting/windows.py": "6dcd706f77fca5d3b7a41615f04245aac2c7a8a7a13ff6dc435c0d3517a047d6",
+    "src/f1_forecasting/model.py": "05fd19ad65f491ba219b97cb74d99c673c0e56bbb88ff7ba63cf6e0ba93720ab",
+    "src/f1_forecasting/train.py": "7028dd313a5fc691a6611be708f50e9a00fa403a700a0f53fe51727e43496e28"
+  },
+  "models": {
+    "driver-only": {
+      "data": "recorded",
+      "label": "recorded",
+      "circuit": "Monza",
+      "variant": "driver-only",
+      "channels": [
+        "speed",
+        "throttle",
+        "brake",
+        "rpm",
+        "gear",
+        "lap_progress"
+      ],
+      "window": {
+        "input_steps": 40,
+        "forecast_steps": 8,
+        "sample_rate_hz": 4
+      },
+      "seed": 0,
+      "epoch_count": 50,
+      "max_epochs": 50,
+      "smoke": false,
+      "epoch_limit": 50,
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "patience": 5,
+      "loss": "mse",
+      "optimizer": "adam",
+      "initialization": "from_scratch",
+      "early_stopping": "in_circuit_validation_mae",
+      "model_definition_version": "stage-a-speed-lstm-v1",
+      "hidden_size": 64,
+      "num_layers": 2,
+      "dropout": 0.1,
+      "parameter_count": 52232,
+      "traffic_parameter_count_difference": 2048,
+      "parameter_difference_note": "The traffic-aware model keeps every driver-only channel and adds 8 car-ahead channels. Those extra inputs change only the first LSTM layer's input-to-hidden matrix: 4 gates * hidden size 64 * 8 extra channels = 2048 parameters. The second layer, the biases, the recurrent weights, and the 8-speed head stay the same size. No extra channel is dropped.",
+      "train_mse_initial": 1.0049526080930973,
+      "train_mse_final": 0.02487182681451268,
+      "saved_epoch": 49,
+      "best_validation_mae_kmh": 9.850936444452417,
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_mse": 0.9174294690237533,
+          "val_mae_kmh": 62.393401244524455
+        },
+        {
+          "epoch": 2,
+          "train_mse": 0.7381686187497368,
+          "val_mae_kmh": 57.02786214368395
+        },
+        {
+          "epoch": 3,
+          "train_mse": 0.5007396399814164,
+          "val_mae_kmh": 49.078796941044644
+        },
+        {
+          "epoch": 4,
+          "train_mse": 0.3515388509333937,
+          "val_mae_kmh": 39.2160462173736
+        },
+        {
+          "epoch": 5,
+          "train_mse": 0.2259552639449703,
+          "val_mae_kmh": 31.698377489081853
+        },
+        {
+          "epoch": 6,
+          "train_mse": 0.19573147406153923,
+          "val_mae_kmh": 31.1092460833294
+        },
+        {
+          "epoch": 7,
+          "train_mse": 0.17450771177554067,
+          "val_mae_kmh": 27.433572101650174
+        },
+        {
+          "epoch": 8,
+          "train_mse": 0.1451113230455918,
+          "val_mae_kmh": 25.755548032118597
+        },
+        {
+          "epoch": 9,
+          "train_mse": 0.12852022525756507,
+          "val_mae_kmh": 22.905859102554434
+        },
+        {
+          "epoch": 10,
+          "train_mse": 0.11752505957919632,
+          "val_mae_kmh": 22.81018818448594
+        },
+        {
+          "epoch": 11,
+          "train_mse": 0.1092606361985528,
+          "val_mae_kmh": 20.53850812585829
+        },
+        {
+          "epoch": 12,
+          "train_mse": 0.10139586662025143,
+          "val_mae_kmh": 21.112830995713413
+        },
+        {
+          "epoch": 13,
+          "train_mse": 0.09425660027969238,
+          "val_mae_kmh": 18.587014646233005
+        },
+        {
+          "epoch": 14,
+          "train_mse": 0.08686264891508776,
+          "val_mae_kmh": 18.991081855266707
+        },
+        {
+          "epoch": 15,
+          "train_mse": 0.08184115905967362,
+          "val_mae_kmh": 17.17140474776882
+        },
+        {
+          "epoch": 16,
+          "train_mse": 0.07942854683354215,
+          "val_mae_kmh": 18.652094403320998
+        },
+        {
+          "epoch": 17,
+          "train_mse": 0.07339592828262206,
+          "val_mae_kmh": 16.911021434225773
+        },
+        {
+          "epoch": 18,
+          "train_mse": 0.06966176637099439,
+          "val_mae_kmh": 15.268583444665058
+        },
+        {
+          "epoch": 19,
+          "train_mse": 0.06474927557767883,
+          "val_mae_kmh": 16.568063820718578
+        },
+        {
+          "epoch": 20,
+          "train_mse": 0.06841369073667294,
+          "val_mae_kmh": 16.96826651033508
+        },
+        {
+          "epoch": 21,
+          "train_mse": 0.06016931893690577,
+          "val_mae_kmh": 16.33820624459481
+        },
+        {
+          "epoch": 22,
+          "train_mse": 0.06699395501067375,
+          "val_mae_kmh": 15.633519651306715
+        },
+        {
+          "epoch": 23,
+          "train_mse": 0.057636812369457155,
+          "val_mae_kmh": 13.84131141639233
+        },
+        {
+          "epoch": 24,
+          "train_mse": 0.05275346905073387,
+          "val_mae_kmh": 14.441535466501543
+        },
+        {
+          "epoch": 25,
+          "train_mse": 0.04796106667531468,
+          "val_mae_kmh": 13.35080641622903
+        },
+        {
+          "epoch": 26,
+          "train_mse": 0.048244849048213495,
+          "val_mae_kmh": 13.394475535596648
+        },
+        {
+          "epoch": 27,
+          "train_mse": 0.044715877491830175,
+          "val_mae_kmh": 13.114119051467112
+        },
+        {
+          "epoch": 28,
+          "train_mse": 0.04160871531442812,
+          "val_mae_kmh": 12.73774445279257
+        },
+        {
+          "epoch": 29,
+          "train_mse": 0.046964593974727825,
+          "val_mae_kmh": 12.300276874720197
+        },
+        {
+          "epoch": 30,
+          "train_mse": 0.042486551958274325,
+          "val_mae_kmh": 12.271653546976463
+        },
+        {
+          "epoch": 31,
+          "train_mse": 0.039355639820150286,
+          "val_mae_kmh": 12.099003365003075
+        },
+        {
+          "epoch": 32,
+          "train_mse": 0.04396803873889851,
+          "val_mae_kmh": 12.851796862384296
+        },
+        {
+          "epoch": 33,
+          "train_mse": 0.03701036509799186,
+          "val_mae_kmh": 11.705479809911095
+        },
+        {
+          "epoch": 34,
+          "train_mse": 0.039542477085905255,
+          "val_mae_kmh": 11.329361773418265
+        },
+        {
+          "epoch": 35,
+          "train_mse": 0.035189592613364164,
+          "val_mae_kmh": 11.422803213404668
+        },
+        {
+          "epoch": 36,
+          "train_mse": 0.03659952361628695,
+          "val_mae_kmh": 11.10350690118297
+        },
+        {
+          "epoch": 37,
+          "train_mse": 0.03364381250345482,
+          "val_mae_kmh": 10.682589835049624
+        },
+        {
+          "epoch": 38,
+          "train_mse": 0.033657838070810325,
+          "val_mae_kmh": 11.364511153938741
+        },
+        {
+          "epoch": 39,
+          "train_mse": 0.03689623650193536,
+          "val_mae_kmh": 12.144763308982801
+        },
+        {
+          "epoch": 40,
+          "train_mse": 0.03278226608214674,
+          "val_mae_kmh": 11.053019654416897
+        },
+        {
+          "epoch": 41,
+          "train_mse": 0.029781446945313816,
+          "val_mae_kmh": 10.643829150379101
+        },
+        {
+          "epoch": 42,
+          "train_mse": 0.028791629400536055,
+          "val_mae_kmh": 10.384083269797058
+        },
+        {
+          "epoch": 43,
+          "train_mse": 0.027668202983722533,
+          "val_mae_kmh": 10.154791923542406
+        },
+        {
+          "epoch": 44,
+          "train_mse": 0.028903646931815342,
+          "val_mae_kmh": 10.7066761389949
+        },
+        {
+          "epoch": 45,
+          "train_mse": 0.026425918157531245,
+          "val_mae_kmh": 9.911648279523364
+        },
+        {
+          "epoch": 46,
+          "train_mse": 0.026384575990332428,
+          "val_mae_kmh": 10.137186011766454
+        },
+        {
+          "epoch": 47,
+          "train_mse": 0.03983738737286262,
+          "val_mae_kmh": 10.9819384608193
+        },
+        {
+          "epoch": 48,
+          "train_mse": 0.026577370507376536,
+          "val_mae_kmh": 10.418118009037947
+        },
+        {
+          "epoch": 49,
+          "train_mse": 0.02487182681451268,
+          "val_mae_kmh": 9.850936444452417
+        },
+        {
+          "epoch": 50,
+          "train_mse": 0.02443132567598492,
+          "val_mae_kmh": 10.001708840971437
+        }
+      ],
+      "checkpoint": "checkpoints/monza/monza-real-seed0-20261212/driver-only.pt",
+      "training_seconds": 17.754268265969586,
+      "run_environment": {
+        "python": "3.12.1",
+        "torch": "2.2.2",
+        "numpy": "1.26.4",
+        "pandas": "2.3.3",
+        "fastf1": "3.9.2",
+        "platform": "macOS-14.3.1-x86_64-i386-64bit",
+        "cpu": "i386",
+        "cpu_count": 8,
+        "torch_threads": 4,
+        "device": "cpu"
+      },
+      "sha256": "68d395791c2ffce2fc5f7474b0b0207ea7aaa7a5474f356513ad790baa20dbef"
+    },
+    "traffic-aware": {
+      "data": "recorded",
+      "label": "recorded",
+      "circuit": "Monza",
+      "variant": "traffic-aware",
+      "channels": [
+        "speed",
+        "throttle",
+        "brake",
+        "rpm",
+        "gear",
+        "lap_progress",
+        "distance_to_car_ahead",
+        "car_ahead_speed",
+        "relative_speed",
+        "car_ahead_throttle",
+        "car_ahead_brake",
+        "car_ahead_rpm",
+        "car_ahead_gear",
+        "car_ahead_valid"
+      ],
+      "window": {
+        "input_steps": 40,
+        "forecast_steps": 8,
+        "sample_rate_hz": 4
+      },
+      "seed": 0,
+      "epoch_count": 50,
+      "max_epochs": 50,
+      "smoke": false,
+      "epoch_limit": 50,
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "patience": 5,
+      "loss": "mse",
+      "optimizer": "adam",
+      "initialization": "from_scratch",
+      "early_stopping": "in_circuit_validation_mae",
+      "model_definition_version": "stage-a-speed-lstm-v1",
+      "hidden_size": 64,
+      "num_layers": 2,
+      "dropout": 0.1,
+      "parameter_count": 54280,
+      "traffic_parameter_count_difference": 2048,
+      "parameter_difference_note": "The traffic-aware model keeps every driver-only channel and adds 8 car-ahead channels. Those extra inputs change only the first LSTM layer's input-to-hidden matrix: 4 gates * hidden size 64 * 8 extra channels = 2048 parameters. The second layer, the biases, the recurrent weights, and the 8-speed head stay the same size. No extra channel is dropped.",
+      "train_mse_initial": 1.004873229486923,
+      "train_mse_final": 0.013520868640704297,
+      "saved_epoch": 50,
+      "best_validation_mae_kmh": 10.058797586170016,
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_mse": 0.9234087756380559,
+          "val_mae_kmh": 62.66365823026637
+        },
+        {
+          "epoch": 2,
+          "train_mse": 0.7462112961432362,
+          "val_mae_kmh": 57.253373004652836
+        },
+        {
+          "epoch": 3,
+          "train_mse": 0.5038915053210811,
+          "val_mae_kmh": 48.97830811925782
+        },
+        {
+          "epoch": 4,
+          "train_mse": 0.3518052936564237,
+          "val_mae_kmh": 39.73137880222783
+        },
+        {
+          "epoch": 5,
+          "train_mse": 0.2660794476614487,
+          "val_mae_kmh": 33.51017034986048
+        },
+        {
+          "epoch": 6,
+          "train_mse": 0.19703445023282198,
+          "val_mae_kmh": 30.527465214931276
+        },
+        {
+          "epoch": 7,
+          "train_mse": 0.15858808296388693,
+          "val_mae_kmh": 28.09831664499395
+        },
+        {
+          "epoch": 8,
+          "train_mse": 0.13332113487058572,
+          "val_mae_kmh": 23.733204574779958
+        },
+        {
+          "epoch": 9,
+          "train_mse": 0.111147836854837,
+          "val_mae_kmh": 22.45176391710229
+        },
+        {
+          "epoch": 10,
+          "train_mse": 0.09611093001866919,
+          "val_mae_kmh": 20.996249878388692
+        },
+        {
+          "epoch": 11,
+          "train_mse": 0.08595746289687659,
+          "val_mae_kmh": 18.95715541150127
+        },
+        {
+          "epoch": 12,
+          "train_mse": 0.07839359427398106,
+          "val_mae_kmh": 18.749909082244287
+        },
+        {
+          "epoch": 13,
+          "train_mse": 0.07232403048286541,
+          "val_mae_kmh": 17.585743482449384
+        },
+        {
+          "epoch": 14,
+          "train_mse": 0.06731781998091953,
+          "val_mae_kmh": 17.5193128748244
+        },
+        {
+          "epoch": 15,
+          "train_mse": 0.06357215614010382,
+          "val_mae_kmh": 16.687865393495972
+        },
+        {
+          "epoch": 16,
+          "train_mse": 0.060915710469783155,
+          "val_mae_kmh": 17.231992999032464
+        },
+        {
+          "epoch": 17,
+          "train_mse": 0.057429295665812945,
+          "val_mae_kmh": 15.792695070802372
+        },
+        {
+          "epoch": 18,
+          "train_mse": 0.053905034643620495,
+          "val_mae_kmh": 15.731540272087539
+        },
+        {
+          "epoch": 19,
+          "train_mse": 0.053987215150077386,
+          "val_mae_kmh": 16.328478532815552
+        },
+        {
+          "epoch": 20,
+          "train_mse": 0.05126242881836596,
+          "val_mae_kmh": 14.77414074023944
+        },
+        {
+          "epoch": 21,
+          "train_mse": 0.04902736710088272,
+          "val_mae_kmh": 15.228518676629994
+        },
+        {
+          "epoch": 22,
+          "train_mse": 0.047589538553654345,
+          "val_mae_kmh": 14.258904333817563
+        },
+        {
+          "epoch": 23,
+          "train_mse": 0.04631708253104732,
+          "val_mae_kmh": 14.016585245741487
+        },
+        {
+          "epoch": 24,
+          "train_mse": 0.042441220296361055,
+          "val_mae_kmh": 14.263024207257933
+        },
+        {
+          "epoch": 25,
+          "train_mse": 0.040744395911532914,
+          "val_mae_kmh": 13.990075159239094
+        },
+        {
+          "epoch": 26,
+          "train_mse": 0.04248688098876624,
+          "val_mae_kmh": 13.059938894272873
+        },
+        {
+          "epoch": 27,
+          "train_mse": 0.03842212890357663,
+          "val_mae_kmh": 13.607303121674132
+        },
+        {
+          "epoch": 28,
+          "train_mse": 0.03500707965655468,
+          "val_mae_kmh": 13.092862684985395
+        },
+        {
+          "epoch": 29,
+          "train_mse": 0.03431373722148391,
+          "val_mae_kmh": 12.211295343719987
+        },
+        {
+          "epoch": 30,
+          "train_mse": 0.03395489348234192,
+          "val_mae_kmh": 13.000714326084761
+        },
+        {
+          "epoch": 31,
+          "train_mse": 0.033537033754538974,
+          "val_mae_kmh": 12.73562173478286
+        },
+        {
+          "epoch": 32,
+          "train_mse": 0.03322229423934237,
+          "val_mae_kmh": 12.976629360926943
+        },
+        {
+          "epoch": 33,
+          "train_mse": 0.027880926337846206,
+          "val_mae_kmh": 12.132256292494018
+        },
+        {
+          "epoch": 34,
+          "train_mse": 0.03127784934647964,
+          "val_mae_kmh": 11.307814609370963
+        },
+        {
+          "epoch": 35,
+          "train_mse": 0.024447475803508912,
+          "val_mae_kmh": 11.634455200608736
+        },
+        {
+          "epoch": 36,
+          "train_mse": 0.023725259014859675,
+          "val_mae_kmh": 11.202767427965478
+        },
+        {
+          "epoch": 37,
+          "train_mse": 0.026145620166130784,
+          "val_mae_kmh": 12.119673476548979
+        },
+        {
+          "epoch": 38,
+          "train_mse": 0.027087232815930142,
+          "val_mae_kmh": 12.393530625568346
+        },
+        {
+          "epoch": 39,
+          "train_mse": 0.02149459743756811,
+          "val_mae_kmh": 10.991889950385398
+        },
+        {
+          "epoch": 40,
+          "train_mse": 0.021602469955814496,
+          "val_mae_kmh": 11.21838030107729
+        },
+        {
+          "epoch": 41,
+          "train_mse": 0.019176225135268548,
+          "val_mae_kmh": 10.73920059090443
+        },
+        {
+          "epoch": 42,
+          "train_mse": 0.018598508963366404,
+          "val_mae_kmh": 10.872376064808476
+        },
+        {
+          "epoch": 43,
+          "train_mse": 0.018137552988818393,
+          "val_mae_kmh": 10.828517230110453
+        },
+        {
+          "epoch": 44,
+          "train_mse": 0.017395014390148563,
+          "val_mae_kmh": 10.87077462389814
+        },
+        {
+          "epoch": 45,
+          "train_mse": 0.016243494745856027,
+          "val_mae_kmh": 10.167248657875245
+        },
+        {
+          "epoch": 46,
+          "train_mse": 0.01570668246225527,
+          "val_mae_kmh": 10.613394869804592
+        },
+        {
+          "epoch": 47,
+          "train_mse": 0.016467770797544412,
+          "val_mae_kmh": 10.759430696738649
+        },
+        {
+          "epoch": 48,
+          "train_mse": 0.01485093134754109,
+          "val_mae_kmh": 10.585698258041344
+        },
+        {
+          "epoch": 49,
+          "train_mse": 0.013997599763690301,
+          "val_mae_kmh": 10.083494675836073
+        },
+        {
+          "epoch": 50,
+          "train_mse": 0.013520868640704297,
+          "val_mae_kmh": 10.058797586170016
+        }
+      ],
+      "checkpoint": "checkpoints/monza/monza-real-seed0-20261212/traffic-aware.pt",
+      "training_seconds": 17.764631037949584,
+      "run_environment": {
+        "python": "3.12.1",
+        "torch": "2.2.2",
+        "numpy": "1.26.4",
+        "pandas": "2.3.3",
+        "fastf1": "3.9.2",
+        "platform": "macOS-14.3.1-x86_64-i386-64bit",
+        "cpu": "i386",
+        "cpu_count": 8,
+        "torch_threads": 4,
+        "device": "cpu"
+      },
+      "sha256": "8e57a0d555d1226889e54fac1bb945d3bfd4c835e60e9e9f480d5df3ab5bd7ae"
+    }
+  }
+}

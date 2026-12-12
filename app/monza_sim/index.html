@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15181C">
+  <title>AIM Labs Project: F1 Analyzer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23E10600' d='M4 25L14 7h7L11 25zm13 0L27 7h4L21 25z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <section id="formationIntro" class="formation" aria-label="Welcome to F1 Analyzer">
+    <div class="intro-copy"><p class="eyebrow">AIM LABS · INTERACTIVE EXPERIMENT</p><h1>Traffic-aware.<br>Two seconds ahead.</h1><p>Does the car ahead help predict your next move?</p><button id="armStart" class="primary-button" type="button">Start</button></div>
+    <div class="intro-road" aria-hidden="true"><div class="road-center"></div></div>
+    <svg id="introCar" class="intro-car" viewBox="0 0 240 100" aria-hidden="true"><g fill="#343A43"><rect x="46" y="7" width="40" height="20" rx="4"/><rect x="46" y="73" width="40" height="20" rx="4"/><rect x="157" y="7" width="35" height="20" rx="4"/><rect x="157" y="73" width="35" height="20" rx="4"/><path d="M22 18h16v64H22zM209 13h13v74h-13z"/></g><path fill="#E10600" d="M38 35h111l44 8h18v14h-18l-44 8H38z"/><ellipse cx="119" cy="50" rx="15" ry="11" fill="#15181C"/></svg>
+    <span class="intro-foot">F1 ANALYZER / MONZA</span><noscript>Enable JavaScript to use the simulator.</noscript>
+  </section>
+  <div id="consoleShell" hidden inert>
+    <header class="topbar"><a class="brand" href="./" aria-label="AIM Labs Project: F1 Analyzer">AIM Labs Project: F1 Analyzer</a><nav class="header-links" aria-label="Main navigation"><button id="replayFormation" class="quiet-button">Replay intro</button><a href="about.html">Data &amp; model</a></nav></header>
+    <main>
+      <div class="page-heading"><div><p class="eyebrow">TRAFFIC-AWARE TELEMETRY FORECASTING</p><h1 id="projectTitle" tabindex="-1">A closer look at the race.</h1></div><span id="sourceBadge" class="source-badge">Illustrative mode</span></div>
+      <div class="scene-bar"><label for="track">Track</label><select id="track"><option value="monza">Monza, Italy</option><option value="oval">Test loop · synthetic</option></select><label for="scenario">Scene</label><select id="scenario"><option value="traffic">Catch &amp; pass</option><option value="clear">Clear track</option><option value="braking">Braking experiment</option></select><button id="reset" class="secondary-button">Reset</button></div>
+      <div class="workspace">
+        <section class="race-column" aria-label="Live race simulation">
+          <div id="trackPanel" class="track-panel">
+            <div class="panel-top"><div><span id="circuitName">Monza</span><span id="circuitMeta">5.793 km · measured path</span></div><span id="simulationTime">00:00.0</span></div>
+            <div class="track-stage"><canvas id="trackCanvas" role="img" tabindex="0" aria-describedby="cameraHint" aria-label="Race circuit with your red car and three grey opponents. Drag to pan; scroll to zoom."></canvas><span id="cameraHint" class="track-hint">Scroll to zoom · drag to pan</span></div>
+            <div class="race-bottom"><div class="play-controls"><button id="play" class="primary-button" aria-label="Play simulation">Play</button><span id="runningState">Paused</span></div><div class="camera-toolbar" role="group" aria-label="Track camera"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" aria-label="Camera zoom">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button><button id="fitCamera">Fit</button><button id="followCamera" aria-pressed="false">Follow</button><button id="fullscreen" aria-pressed="false">Fullscreen</button></div></div>
+          </div>
+          <div class="telemetry-strip"><div><span class="metric-label">YOUR SPEED <button class="info-button" data-info="speed" aria-label="Explain speed" aria-controls="metricInfo" aria-expanded="false">i</button></span><strong id="speedValue">—</strong></div><div><span class="metric-label">NEARBY CAR AHEAD <button class="info-button" data-info="gap" aria-label="Explain nearby car ahead" aria-controls="metricInfo" aria-expanded="false">i</button></span><strong id="gapValue">—</strong></div><div><span class="metric-label">ON TRACK</span><strong id="drivingState">Racing</strong></div></div>
+          <p id="forecastState" class="forecast-state" role="status">Preparing predictions…</p>
+        </section>
+        <aside class="controls" aria-label="Opponent settings"><p class="eyebrow">THE OTHER THREE</p><h2>Set the pace.</h2><p class="helper">You are red. The three grey cars have their own pace and corner caution.</p><div id="carControls"></div><button id="brake" class="secondary-button">Brake the nearest car</button><p class="helper">All cars can pass when there is room. The simulator handles safe lane changes and returns.</p></aside>
+      </div>
+      <details id="predictionDetails" class="disclosure"><summary>See the speed predictions <span>Next 2 seconds</span></summary><div class="prediction-content"><div class="section-heading"><div><h2>Same history. Three forecasts.</h2><p>Solid black is observed speed. The lines after 0 s are predictions.</p></div><button class="info-button" data-info="history" aria-label="Explain prediction chart" aria-controls="metricInfo" aria-expanded="false">i</button></div><div class="chart-legend"><span class="driver-key">Driver-only</span><span class="traffic-key">Traffic-aware</span><span class="persistence-key">Constant speed</span></div><canvas id="chartCanvas" role="img" aria-label="Ten seconds of observed speed and two seconds of predicted speeds in km/h"></canvas><div class="comparison"><div><span>Driver-only</span><strong id="driverError">—</strong></div><div><span>Traffic-aware</span><strong id="trafficError">—</strong></div><div><span>Constant speed</span><strong id="persistenceError">—</strong></div></div><p class="helper">Two-second speed error, km/h. Lower is better. <button class="info-button" data-info="mae" aria-label="Explain prediction error" aria-controls="metricInfo" aria-expanded="false">i</button> <span id="sampleCount">Waiting for observations</span></p></div></details>
+      <details class="disclosure"><summary>Advanced settings</summary><div class="advanced-content"><div><label for="source">Forecast source</label><select id="source"><option value="illustrative">Illustrative formulas</option><option value="trained" disabled>Trained LSTMs · not connected</option></select><p id="sourceNote" class="helper"></p></div><div><label for="playback">Playback speed</label><select id="playback"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><button id="step" class="secondary-button">Step 0.25 s</button></div><div><label class="checkbox-label"><input id="follow" type="checkbox">Follow predicted speed</label><p class="helper">Experimental speed control. Passing and steering are simulator rules. <button class="info-button" data-info="following" aria-label="Explain forecast following" aria-controls="metricInfo" aria-expanded="false">i</button></p></div></div></details>
+      <p id="experimentNote" class="experiment-note">Simulated driving · two-second speed forecasting.</p><footer><span>AIM LABS</span><a href="about.html">How the data &amp; model work</a><span>MONZA EXPERIMENT</span></footer>
+    </main>
+  </div>
+  <aside id="metricInfo" class="metric-popover" popover="auto" role="note" aria-labelledby="metricInfoTitle"><button id="closeMetricInfo" class="popover-close" aria-label="Close metric explanation">×</button><h2 id="metricInfoTitle"></h2><p id="metricInfoText"></p><a href="about.html">More about the model</a></aside>
+</body>
+</html>
