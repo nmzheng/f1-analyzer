@@ -54,7 +54,19 @@ Races that fail get `status=error`. Re-running for a subset replaces only those 
 python -m src.f1_forecasting.train --smoke                 # synthetic smoke run, 2 epochs
 python -m src.f1_forecasting.train --circuit Silverstone   # 2022-2023 train, 2024 validation; 2025 is not loaded
 python -m src.evaluate                         # scoring / matrix export
+
+# Equal training budgets: cap at the smallest circuit's training-window count, per variant.
+# The subsample is balanced across weekends, then drivers, uses a fixed seed independent of
+# --seed, and its window ids are written to results/<circuit>/<circuit>_<variant>_train_windows.csv.gz (tracked).
+python -m src.f1_forecasting.train --circuit Bahrain --variant driver-only   --seed 0 --max-train-windows 91887
+python -m src.f1_forecasting.train --circuit Bahrain --variant traffic-aware --seed 0 --max-train-windows 87349
+python -m src.f1_forecasting.plot_learning_curves --circuit Bahrain --seed 0  # results/bahrain/learning_curves_seed0.png
+# Validation failure plots: error by horizon and braking/steady/accelerating phase, by driver,
+# and the 3 worst windows of each model. Loads the validation season only; scores both saved checkpoints.
+python -m src.f1_forecasting.failure_analysis --circuit Bahrain --seed 0
 ```
+
+Each recorded run writes `results/<circuit>/<variant>_seed<seed>_validation.json` (and the same record next to the checkpoint). Beyond the settings and per-epoch curve, it records: git commit, dirty flag, hashes of the working diff and of new code files (on a dirty tree the source itself is saved to `results/<circuit>/<variant>_seed<seed>_source_snapshot.tar.gz`; commit before long runs so this is not needed), library versions and hardware (`run_environment`), training and whole-pipeline wall time, and validation MAE at 0.5 s, 1 s and 2 s for the model, persistence and linear extrapolation.
 
 ## Window checks (before training a circuit)
 

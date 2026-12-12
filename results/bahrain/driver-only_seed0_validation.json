@@ -1,0 +1,279 @@
+{
+  "data": "recorded",
+  "label": "recorded",
+  "circuit": "Bahrain",
+  "variant": "driver-only",
+  "channels": [
+    "speed",
+    "throttle",
+    "brake",
+    "rpm",
+    "gear",
+    "lap_progress"
+  ],
+  "window": {
+    "input_steps": 40,
+    "forecast_steps": 8,
+    "sample_rate_hz": 4
+  },
+  "seed": 0,
+  "epoch_count": 28,
+  "max_epochs": 50,
+  "smoke": false,
+  "epoch_limit": 50,
+  "learning_rate": 0.001,
+  "batch_size": 128,
+  "patience": 5,
+  "loss": "mse",
+  "optimizer": "adam",
+  "initialization": "from_scratch",
+  "early_stopping": "in_circuit_validation_mae",
+  "model_definition_version": "stage-a-speed-lstm-v1",
+  "hidden_size": 64,
+  "num_layers": 2,
+  "dropout": 0.1,
+  "parameter_count": 52232,
+  "traffic_parameter_count_difference": 2048,
+  "parameter_difference_note": "The traffic-aware model keeps every driver-only channel and adds 8 car-ahead channels. Those extra inputs change only the first LSTM layer's input-to-hidden matrix: 4 gates * hidden size 64 * 8 extra channels = 2048 parameters. The second layer, the biases, the recurrent weights, and the 8-speed head stay the same size. No extra channel is dropped.",
+  "train_mse_initial": 1.0022549955156792,
+  "train_mse_final": 0.007675012004611964,
+  "saved_epoch": 23,
+  "best_validation_mae_kmh": 3.974482941893609,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_mse": 0.01697031158200998,
+      "val_mae_kmh": 5.670196717517519
+    },
+    {
+      "epoch": 2,
+      "train_mse": 0.01207794056936951,
+      "val_mae_kmh": 5.109032732217634
+    },
+    {
+      "epoch": 3,
+      "train_mse": 0.011375068161304834,
+      "val_mae_kmh": 5.153704160724955
+    },
+    {
+      "epoch": 4,
+      "train_mse": 0.010452207581311684,
+      "val_mae_kmh": 4.706399217116485
+    },
+    {
+      "epoch": 5,
+      "train_mse": 0.009937135345048151,
+      "val_mae_kmh": 4.406537406304198
+    },
+    {
+      "epoch": 6,
+      "train_mse": 0.011577371604575937,
+      "val_mae_kmh": 4.64005067603311
+    },
+    {
+      "epoch": 7,
+      "train_mse": 0.009635997674531785,
+      "val_mae_kmh": 4.524467778339407
+    },
+    {
+      "epoch": 8,
+      "train_mse": 0.008979960683653478,
+      "val_mae_kmh": 4.500217648434315
+    },
+    {
+      "epoch": 9,
+      "train_mse": 0.010277974668741084,
+      "val_mae_kmh": 4.590750404027427
+    },
+    {
+      "epoch": 10,
+      "train_mse": 0.008809257752657656,
+      "val_mae_kmh": 4.3604629245572735
+    },
+    {
+      "epoch": 11,
+      "train_mse": 0.009651699227240667,
+      "val_mae_kmh": 4.974193420222407
+    },
+    {
+      "epoch": 12,
+      "train_mse": 0.009457936084488302,
+      "val_mae_kmh": 4.650984994497081
+    },
+    {
+      "epoch": 13,
+      "train_mse": 0.008751445246945178,
+      "val_mae_kmh": 4.240652936179357
+    },
+    {
+      "epoch": 14,
+      "train_mse": 0.008650022683443614,
+      "val_mae_kmh": 4.2695829431981664
+    },
+    {
+      "epoch": 15,
+      "train_mse": 0.008672571520080039,
+      "val_mae_kmh": 4.466946900752509
+    },
+    {
+      "epoch": 16,
+      "train_mse": 0.007970952387777818,
+      "val_mae_kmh": 4.127295229770443
+    },
+    {
+      "epoch": 17,
+      "train_mse": 0.009282734287509434,
+      "val_mae_kmh": 4.10823829035266
+    },
+    {
+      "epoch": 18,
+      "train_mse": 0.00791715879206889,
+      "val_mae_kmh": 4.156742268219447
+    },
+    {
+      "epoch": 19,
+      "train_mse": 0.007938028633836467,
+      "val_mae_kmh": 4.028309709422688
+    },
+    {
+      "epoch": 20,
+      "train_mse": 0.008027103100140381,
+      "val_mae_kmh": 4.234363837249814
+    },
+    {
+      "epoch": 21,
+      "train_mse": 0.007870629429330695,
+      "val_mae_kmh": 4.12959504658307
+    },
+    {
+      "epoch": 22,
+      "train_mse": 0.00787119779429346,
+      "val_mae_kmh": 4.137578596130463
+    },
+    {
+      "epoch": 23,
+      "train_mse": 0.007675012004611964,
+      "val_mae_kmh": 3.974482941893609
+    },
+    {
+      "epoch": 24,
+      "train_mse": 0.007740741661527032,
+      "val_mae_kmh": 4.188479569753153
+    },
+    {
+      "epoch": 25,
+      "train_mse": 0.008003472877088203,
+      "val_mae_kmh": 3.9996290507464862
+    },
+    {
+      "epoch": 26,
+      "train_mse": 0.008049322707825827,
+      "val_mae_kmh": 4.256154141596638
+    },
+    {
+      "epoch": 27,
+      "train_mse": 0.009292739717900187,
+      "val_mae_kmh": 4.5909380084889335
+    },
+    {
+      "epoch": 28,
+      "train_mse": 0.007687503132977939,
+      "val_mae_kmh": 4.08016742210631
+    }
+  ],
+  "checkpoint": "checkpoints/bahrain_driver-only_seed0.pt",
+  "training_seconds": 595.475189208053,
+  "run_environment": {
+    "python": "3.14.7",
+    "torch": "2.15.0",
+    "numpy": "2.4.1",
+    "pandas": "3.1.2",
+    "fastf1": "3.10.0",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "cpu_count": 12,
+    "torch_threads": 8,
+    "device": "cpu"
+  },
+  "source": "FastF1",
+  "train_seasons": [
+    2022,
+    2023
+  ],
+  "val_seasons": [
+    2024
+  ],
+  "test_seasons_loaded": false,
+  "track_length_m": 5412.0,
+  "lap_progress": "distance integrated from the lap start with each sample's own speed, divided by the published circuit length in metres",
+  "filters": "complete lap, green flag, no pit entry or exit, dry",
+  "skipped_drivers": [],
+  "validation_persistence_mae_kmh": 28.853257348918895,
+  "validation_linear_mae_kmh": 26.625783116920505,
+  "git_commit": "e89009766214623c02fa3f2f5455f88debf50b51",
+  "git_dirty": true,
+  "git_diff_sha256": "97d64bdd39f2d25ee8c5da34eda3d7977534a4028a4e40c57697dc5f84e12575",
+  "git_untracked": [
+    "results/bahrain/bahrain_driver-only_train_windows.csv.gz",
+    "results/bahrain/driver-only_seed0_validation.json",
+    "results/bahrain/driver-only_train_windows.csv.gz",
+    "results/bahrain/failure_analysis_seed0.json",
+    "results/bahrain/failure_by_driver_seed0.png",
+    "results/bahrain/failure_by_phase_seed0.png",
+    "results/bahrain/failure_examples_seed0.png",
+    "results/bahrain/learning_curves_seed0.png",
+    "results/bahrain/traffic-aware_seed0_validation.json",
+    "results/bahrain/traffic-aware_train_windows.csv.gz",
+    "src/f1_forecasting/failure_analysis.py",
+    "src/f1_forecasting/plot_learning_curves.py",
+    "tests/test_train_window_cap.py"
+  ],
+  "git_untracked_code_sha256": "d7113f0146578c781069c072b09c9aa84ba772034d00b1fc3a172ec2393d014a",
+  "window_rejections": {
+    "gap": 60236,
+    "pit": 0,
+    "traffic_identity": 0,
+    "missing": 0
+  },
+  "window_train_rows": 91887,
+  "window_val_rows": 69466,
+  "train_window_cap": 91887,
+  "train_windows_available": 110842,
+  "train_window_selection": {
+    "method": "even split across weekends, then across drivers in each weekend; uniform random inside each weekend-driver group",
+    "selection_seed": 0,
+    "independent_of_training_seed": true,
+    "per_weekend": {
+      "2022_bahrain": 45944,
+      "2023_bahrain": 45943
+    },
+    "drivers": 40,
+    "ids_file": "results/bahrain/bahrain_driver-only_train_windows.csv.gz",
+    "ids_sha256": "5a7026269874c72bef2e74de56a8ccd851aea430fd184096755fc84ccbf4f714"
+  },
+  "test_scored": false,
+  "validation_improvement_vs_persistence_kmh": 24.878774407025286,
+  "validation_mae_by_horizon_kmh": {
+    "model": {
+      "all": 3.97448294189361,
+      "0.5s": 3.4312301843550035,
+      "1s": 3.880617908883415,
+      "2s": 4.682162249017533
+    },
+    "persistence": {
+      "all": 28.853257348918895,
+      "0.5s": 13.833083810785132,
+      "1s": 25.95295540264302,
+      "2s": 49.04085451875738
+    },
+    "linear": {
+      "all": 26.625783116920505,
+      "0.5s": 10.292793596867531,
+      "1s": 21.33117784239772,
+      "2s": 51.93019318803443
+    }
+  },
+  "beats_persistence": true,
+  "beats_linear": true,
+  "pipeline_seconds": 609.1519827081356
+}
